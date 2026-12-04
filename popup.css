@@ -122,6 +122,11 @@ body {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+.tag-manager-button {
+  padding: 7px 9px;
+  font-size: 11px;
+  white-space: nowrap;
+}
 .button {
   border: 0;
   border-radius: 9px;
@@ -740,6 +745,48 @@ body {
   font-size: 10px;
   line-height: 1.4;
 }
+.tag-panel {
+  top: 10px;
+  bottom: auto;
+}
+.tag-create-form label {
+  display: block;
+  margin: 0 0 5px;
+  font-size: 11px;
+  font-weight: 650;
+}
+.tag-create-row {
+  display: flex;
+  gap: 8px;
+}
+.tag-create-row input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  padding: 9px 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+.tag-catalog-heading {
+  margin: 17px 0 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+.tag-catalog {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 26vh;
+  overflow-y: auto;
+}
+.tag-catalog-empty {
+  color: var(--muted);
+  font-size: 11px;
+}
 .form-actions {
   display: flex;
   justify-content: flex-end;
@@ -770,6 +817,10 @@ body {
 .backup-panel {
   top: auto;
   bottom: 42px;
+}
+.tag-panel {
+  top: 10px;
+  bottom: auto;
 }
 .backup-actions {
   display: flex;

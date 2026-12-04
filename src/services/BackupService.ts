@@ -1,5 +1,7 @@
 import {
   MAX_IMPORT_ENTRIES,
+  MAX_TAG_COUNT,
+  normalizeTagName,
   normalizeEntryContent,
   type Entry,
   type EntryContent,
@@ -9,19 +11,26 @@ interface BackupFile {
   readonly format: "quick-copy-vault";
   readonly version: 1;
   readonly entries: readonly Entry[];
+  readonly tags: readonly string[];
+}
+
+export interface ParsedBackup {
+  readonly entries: EntryContent[];
+  readonly tags: string[];
 }
 
 export class BackupService {
-  serialize(entries: readonly Entry[]): string {
+  serialize(entries: readonly Entry[], tags: readonly string[] = []): string {
     const backup: BackupFile = {
       format: "quick-copy-vault",
       version: 1,
       entries,
+      tags,
     };
     return JSON.stringify(backup, null, 2);
   }
 
-  parse(json: string): EntryContent[] {
+  parse(json: string): ParsedBackup {
     const parsed: unknown = JSON.parse(json);
     const values = Array.isArray(parsed)
       ? parsed
@@ -35,7 +44,22 @@ export class BackupService {
       );
     }
 
-    return values.map((value) => {
+    const rawTags =
+      this.isRecord(parsed) && parsed.tags !== undefined ? parsed.tags : [];
+    if (
+      !Array.isArray(rawTags) ||
+      !rawTags.every((tag) => typeof tag === "string")
+    ) {
+      throw new Error("The backup contains invalid tags.");
+    }
+    const tags = new Map<string, string>();
+    for (const rawTag of rawTags) {
+      const tag = normalizeTagName(rawTag);
+      if (tag && !tags.has(tag.toLocaleLowerCase()))
+        tags.set(tag.toLocaleLowerCase(), tag);
+    }
+
+    const entries = values.map((value) => {
       if (
         !this.isRecord(value) ||
         typeof value.name !== "string" ||
@@ -60,6 +84,7 @@ export class BackupService {
       if (!content) throw new Error("The backup contains an empty item.");
       return content;
     });
+    return { entries, tags: [...tags.values()].slice(0, MAX_TAG_COUNT) };
   }
 
   private isRecord(value: unknown): value is Record<string, unknown> {

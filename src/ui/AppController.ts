@@ -3,6 +3,7 @@ import { BackupService } from "../services/BackupService.js";
 import { ClipboardService } from "../services/ClipboardService.js";
 import { EntryService } from "../services/EntryService.js";
 import { SearchService } from "../services/SearchService.js";
+import { TagService } from "../services/TagService.js";
 import { ThemeService, type Theme } from "../services/ThemeService.js";
 import { VoiceSearchService } from "../services/VoiceSearchService.js";
 import { closeActionMenus, createEntryCard } from "./EntryCard.js";
@@ -17,6 +18,11 @@ export class AppController {
     getElement<HTMLDataListElement>("#tag-suggestions");
   private readonly searchInput = getElement<HTMLInputElement>("#search");
   private readonly tagFilter = getElement<HTMLSelectElement>("#tag-filter");
+  private readonly tagPanel = getElement<HTMLElement>("#tag-panel");
+  private readonly tagCreateForm =
+    getElement<HTMLFormElement>("#tag-create-form");
+  private readonly tagNameInput = getElement<HTMLInputElement>("#new-tag-name");
+  private readonly tagCatalog = getElement<HTMLElement>("#tag-catalog");
   private readonly entryList = getElement<HTMLElement>("#entry-list");
   private readonly emptyState = getElement<HTMLElement>("#empty-state");
   private readonly emptyTitle = getElement<HTMLElement>("#empty-title");
@@ -45,6 +51,7 @@ export class AppController {
     private readonly search: SearchService,
     private readonly clipboard: ClipboardService,
     private readonly backups: BackupService,
+    private readonly tags: TagService,
   ) {
     this.theme = new ThemeService((selectedTheme) =>
       this.updateThemeButton(selectedTheme),
@@ -90,6 +97,7 @@ export class AppController {
     this.attachEventHandlers();
     try {
       await Promise.all([this.entries.initialize(), this.theme.initialize()]);
+      await this.tags.initialize(this.entries.all);
       this.render();
     } catch {
       this.toast.show("Could not load your saved items.");
@@ -120,6 +128,26 @@ export class AppController {
       this.selectedTag = this.tagFilter.value;
       this.render();
     });
+    getElement<HTMLButtonElement>("#manage-tags").addEventListener(
+      "click",
+      () => {
+        this.tagPanel.hidden = !this.tagPanel.hidden;
+        if (this.tagPanel.hidden) return;
+        this.form.hidden = true;
+        this.backupPanel.hidden = true;
+        this.tagNameInput.focus();
+      },
+    );
+    getElement<HTMLButtonElement>("#close-tags").addEventListener(
+      "click",
+      () => {
+        this.tagPanel.hidden = true;
+      },
+    );
+    this.tagCreateForm.addEventListener(
+      "submit",
+      (event) => void this.createTag(event),
+    );
     this.searchInput.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       this.searchInput.value = "";
@@ -304,7 +332,9 @@ export class AppController {
   }
 
   private renderTagChoices(entries: readonly Entry[]): void {
-    const uniqueTags = new Map<string, string>();
+    const uniqueTags = new Map<string, string>(
+      this.tags.all.map((tag) => [tag.toLocaleLowerCase(), tag]),
+    );
     for (const entry of entries) {
       for (const tag of entry.tags ?? []) {
         const key = tag.toLocaleLowerCase();
@@ -346,6 +376,23 @@ export class AppController {
         return option;
       }),
     );
+
+    this.tagCatalog.replaceChildren();
+    if (tags.length === 0) {
+      const emptyMessage = document.createElement("p");
+      emptyMessage.className = "tag-catalog-empty";
+      emptyMessage.textContent = "No tags yet. Create one above.";
+      this.tagCatalog.append(emptyMessage);
+      return;
+    }
+    this.tagCatalog.append(
+      ...tags.map((tag) => {
+        const badge = document.createElement("span");
+        badge.className = "entry-tag";
+        badge.textContent = tag;
+        return badge;
+      }),
+    );
   }
 
   private openForm(entry?: Entry): void {
@@ -361,6 +408,7 @@ export class AppController {
     this.tagInput.value = entry?.tags?.join(", ") ?? "";
     this.form.hidden = false;
     this.backupPanel.hidden = true;
+    this.tagPanel.hidden = true;
     this.nameInput.focus();
   }
 
@@ -373,18 +421,19 @@ export class AppController {
   private async saveForm(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     try {
+      const tags = await this.tags.register(this.getEnteredTags());
       if (this.editingId)
         await this.entries.update(
           this.editingId,
           this.nameInput.value,
           this.valueInput.value,
-          this.getEnteredTags(),
+          tags,
         );
       else
         await this.entries.add(
           this.nameInput.value,
           this.valueInput.value,
-          this.getEnteredTags(),
+          tags,
         );
 
       const wasEditing = this.editingId !== null;
@@ -394,6 +443,21 @@ export class AppController {
     } catch (error) {
       this.toast.show(
         error instanceof Error ? error.message : "Could not save this item.",
+      );
+    }
+  }
+
+  private async createTag(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    try {
+      await this.tags.create(this.tagNameInput.value);
+      this.tagCreateForm.reset();
+      this.render();
+      this.tagNameInput.focus();
+      this.toast.show("Tag created. You can assign it to an item now.");
+    } catch (error) {
+      this.toast.show(
+        error instanceof Error ? error.message : "Could not create this tag.",
       );
     }
   }
@@ -586,9 +650,10 @@ export class AppController {
   }
 
   private exportBackup(): void {
-    const blob = new Blob([this.backups.serialize(this.entries.all)], {
-      type: "application/json",
-    });
+    const blob = new Blob(
+      [this.backups.serialize(this.entries.all, this.tags.all)],
+      { type: "application/json" },
+    );
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -606,8 +671,12 @@ export class AppController {
     if (!file) return;
 
     try {
-      const imported = this.backups.parse(await file.text());
-      const count = await this.entries.import(imported);
+      const backup = this.backups.parse(await file.text());
+      await this.tags.register([
+        ...backup.tags,
+        ...backup.entries.flatMap((entry) => entry.tags ?? []),
+      ]);
+      const count = await this.entries.import(backup.entries);
       this.render();
       this.toast.show(`${count} ${count === 1 ? "item" : "items"} restored.`);
     } catch (error) {

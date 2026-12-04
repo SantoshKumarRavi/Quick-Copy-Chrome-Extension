@@ -3,6 +3,7 @@ export const MAX_VALUE_LENGTH = 12_000;
 export const MAX_IMPORT_ENTRIES = 5_000;
 export const MAX_TAG_LENGTH = 40;
 export const MAX_TAGS_PER_ENTRY = 12;
+export const MAX_TAG_COUNT = 500;
 
 export interface EntryContent {
   readonly name: string;
@@ -33,12 +34,17 @@ export function isEntry(value: unknown): value is Entry {
 export function normalizeTags(tags: readonly string[]): string[] {
   const uniqueTags = new Map<string, string>();
   for (const tag of tags) {
-    const normalized = tag.trim().slice(0, MAX_TAG_LENGTH);
+    const normalized = normalizeTagName(tag);
     if (!normalized) continue;
     const key = normalized.toLocaleLowerCase();
     if (!uniqueTags.has(key)) uniqueTags.set(key, normalized);
   }
   return [...uniqueTags.values()].slice(0, MAX_TAGS_PER_ENTRY);
+}
+
+export function normalizeTagName(tag: string): string | null {
+  const normalized = tag.trim().slice(0, MAX_TAG_LENGTH);
+  return normalized || null;
 }
 
 export function normalizeEntryContent(

@@ -14,12 +14,14 @@ test("round-trips a versioned backup and accepts a plain entry array", () => {
     },
   ];
 
-  assert.deepEqual(backups.parse(backups.serialize(entries)), [
-    { name: "Summary", value: "First line\nSecond line" },
-  ]);
-  assert.deepEqual(backups.parse(JSON.stringify(entries)), [
-    { name: "Summary", value: "First line\nSecond line" },
-  ]);
+  assert.deepEqual(backups.parse(backups.serialize(entries)), {
+    entries: [{ name: "Summary", value: "First line\nSecond line" }],
+    tags: [],
+  });
+  assert.deepEqual(backups.parse(JSON.stringify(entries)), {
+    entries: [{ name: "Summary", value: "First line\nSecond line" }],
+    tags: [],
+  });
 });
 
 test("rejects malformed and oversized backups", () => {

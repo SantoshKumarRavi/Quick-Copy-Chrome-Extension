@@ -25,6 +25,14 @@
           ☾ Dark
         </button>
         <button
+          id="manage-tags"
+          class="button button-secondary tag-manager-button"
+          type="button"
+          aria-label="Create or view tags"
+        >
+          ＋ Tag
+        </button>
+        <button
           id="add-toggle"
           class="button button-primary add-button"
           type="button"
@@ -187,6 +195,37 @@
           Restoring adds entries from the backup. Existing entries with the same
           name and value are skipped.
         </p>
+      </div>
+      <div id="tag-panel" class="backup-panel tag-panel" hidden>
+        <div class="backup-head">
+          <div>
+            <h2>Create a tag</h2>
+            <p>Create tags here, then assign them to any saved item.</p>
+          </div>
+          <button
+            id="close-tags"
+            class="icon-button close-button"
+            type="button"
+            aria-label="Close tag manager"
+          >
+            ×
+          </button>
+        </div>
+        <form id="tag-create-form" class="tag-create-form">
+          <label for="new-tag-name">Tag name</label>
+          <div class="tag-create-row">
+            <input
+              id="new-tag-name"
+              maxlength="40"
+              placeholder="e.g. Personal information"
+              autocomplete="off"
+              required
+            />
+            <button class="button button-primary" type="submit">Create</button>
+          </div>
+        </form>
+        <div class="tag-catalog-heading">Available tags</div>
+        <div id="tag-catalog" class="tag-catalog"></div>
       </div>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
     </main>
