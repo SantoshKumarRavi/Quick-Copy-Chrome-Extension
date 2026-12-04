@@ -32,7 +32,6 @@ export class AppController {
   private readonly emptyCopy = getElement<HTMLElement>("#empty-copy");
   private readonly emptyAddButton = getElement<HTMLButtonElement>("#empty-add");
   private readonly countLabel = getElement<HTMLElement>("#entry-count");
-  private readonly backupPanel = getElement<HTMLElement>("#backup-panel");
   private readonly importFile = getElement<HTMLInputElement>("#import-file");
   private readonly voiceButton = getElement<HTMLButtonElement>("#voice-search");
   private readonly voiceIndicator = getElement<HTMLElement>("#voice-indicator");
@@ -139,7 +138,6 @@ export class AppController {
         this.tagPanel.hidden = !this.tagPanel.hidden;
         if (this.tagPanel.hidden) return;
         this.form.hidden = true;
-        this.backupPanel.hidden = true;
         this.tagNameInput.focus();
       },
     );
@@ -174,26 +172,19 @@ export class AppController {
       }
     });
 
-    getElement<HTMLButtonElement>("#manage-data").addEventListener(
-      "click",
-      () => {
-        this.backupPanel.hidden = !this.backupPanel.hidden;
-        this.form.hidden = true;
-      },
-    );
-    getElement<HTMLButtonElement>("#close-backup").addEventListener(
-      "click",
-      () => {
-        this.backupPanel.hidden = true;
-      },
-    );
     getElement<HTMLButtonElement>("#export-data").addEventListener(
       "click",
-      () => this.exportBackup(),
+      () => {
+        this.closeTopActionsMenu();
+        this.exportBackup();
+      },
     );
     getElement<HTMLButtonElement>("#import-trigger").addEventListener(
       "click",
-      () => this.importFile.click(),
+      () => {
+        this.closeTopActionsMenu();
+        this.importFile.click();
+      },
     );
     this.importFile.addEventListener(
       "change",
@@ -458,7 +449,6 @@ export class AppController {
     this.valueInput.value = entry?.value ?? "";
     this.tagSelect.value = entry?.tags?.[0] ?? "";
     this.form.hidden = false;
-    this.backupPanel.hidden = true;
     this.tagPanel.hidden = true;
     this.nameInput.focus();
   }
@@ -719,17 +709,24 @@ export class AppController {
   }
 
   private exportBackup(): void {
-    const blob = new Blob(
-      [this.backups.serialize(this.entries.all, this.tags.all)],
-      { type: "application/json" },
-    );
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "quick-copy-vault-backup.json";
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
-    this.toast.show("Backup downloaded.");
+    try {
+      const blob = new Blob(
+        [this.backups.serialize(this.entries.all, this.tags.all)],
+        { type: "application/json" },
+      );
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "quick-copy-vault-backup.json";
+      link.hidden = true;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      this.toast.show("Backup downloaded.");
+    } catch {
+      this.toast.show("Could not download the backup file.");
+    }
   }
 
   private async importBackup(event: Event): Promise<void> {
@@ -770,7 +767,6 @@ export class AppController {
     if (event.key === "Escape") {
       this.closeTopActionsMenu();
       closeActionMenus(this.entryList);
-      this.backupPanel.hidden = true;
       this.tagPanel.hidden = true;
       if (!this.form.hidden) this.closeForm();
     }

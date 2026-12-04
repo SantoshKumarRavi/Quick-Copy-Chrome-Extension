@@ -416,20 +416,11 @@ body {
 }
 .list-meta {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
   padding: 14px 1px 8px;
   font-size: 11px;
   color: var(--muted);
-}
-.text-button {
-  border: 0;
-  background: none;
-  padding: 3px 0;
-  color: var(--green);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
 }
 .entry-list {
   display: flex;
@@ -740,7 +731,7 @@ body {
   background: #55a779;
 }
 .entry-form,
-.backup-panel {
+.overlay-panel {
   position: absolute;
   z-index: 30;
   left: 10px;
@@ -905,27 +896,9 @@ body {
   opacity: 1;
   transform: translate(-50%, 0);
 }
-.backup-panel {
-  top: auto;
-  bottom: 42px;
-}
 .tag-panel {
   top: 10px;
   bottom: auto;
-}
-.backup-actions {
-  display: flex;
-  gap: 8px;
-}
-.backup-actions .button {
-  flex: 1;
-  font-size: 11px;
-}
-.backup-note {
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 1.45;
-  margin: 12px 0 0;
 }
 [hidden] {
   display: none !important;

@@ -7,6 +7,7 @@ A local-first Chrome side panel for reusable text snippets. Save any name and va
 - Add, edit, delete, and search reusable entries.
 - Switch between light and dark mode from the top bar; your choice is saved locally.
 - Create and delete tags from the top menu, assign one saved tag to each entry, and filter by several tags at once. Tags are included in local storage and backups.
+- Use separate Backup items and Restore from file actions in the top menu. Backups download as JSON; restore opens a file picker and imports the selected backup.
 - Copy values with one click; multiline text is supported.
 - Hover over a preview to see the full value without opening it.
 - Drag an item by its larger handle to place it anywhere in the list. The list scrolls when you drag near its edges, and the reorder is animated. The order is saved locally.
