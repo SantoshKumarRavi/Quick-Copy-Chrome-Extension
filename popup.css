@@ -148,6 +148,9 @@ body {
   text-align: left;
   cursor: pointer;
 }
+.top-menu-item + .top-menu-item {
+  margin-top: 3px;
+}
 .top-menu-item:hover {
   background: var(--surface-hover);
 }
@@ -157,10 +160,8 @@ body {
   outline-offset: 2px;
 }
 .add-menu-item {
-  margin-top: 4px;
-  border-top: 1px solid var(--line);
-  border-radius: 0 0 7px 7px;
-  padding-top: 11px;
+  border-top: 0;
+  border-radius: 7px;
 }
 .button {
   border: 0;

@@ -290,7 +290,7 @@ export class AppController {
   private updateThemeButton(theme: Theme): void {
     const isDark = theme === "dark";
     const nextTheme = isDark ? "light" : "dark";
-    this.themeButton.textContent = isDark ? "☀ Light" : "☾ Dark";
+    this.themeButton.textContent = isDark ? "Light mode" : "Dark mode";
     this.themeButton.setAttribute("aria-pressed", String(isDark));
     this.themeButton.setAttribute("aria-label", `Switch to ${nextTheme} mode`);
     this.themeButton.title = `Switch to ${nextTheme} mode`;
