@@ -42,15 +42,22 @@ export class EntryService {
     await this.replace(this.entries.filter((entry) => entry.id !== id));
   }
 
-  /** Move a frequently used item to the top of the saved order. */
-  async moveToTop(id: string): Promise<void> {
-    const index = this.entries.findIndex((entry) => entry.id === id);
-    if (index < 0) throw new Error("That item no longer exists.");
-    if (index === 0) return;
+  /** Reposition an entry immediately before or after another saved entry. */
+  async moveRelative(
+    id: string,
+    targetId: string,
+    placement: "before" | "after",
+  ): Promise<void> {
+    const sourceIndex = this.entries.findIndex((entry) => entry.id === id);
+    if (sourceIndex < 0) throw new Error("That item no longer exists.");
+    if (id === targetId) return;
 
     const next = [...this.entries];
-    const [entry] = next.splice(index, 1);
-    next.unshift(entry);
+    const [movingEntry] = next.splice(sourceIndex, 1);
+    const targetIndex = next.findIndex((entry) => entry.id === targetId);
+    if (targetIndex < 0) throw new Error("The target item no longer exists.");
+
+    next.splice(targetIndex + (placement === "after" ? 1 : 0), 0, movingEntry);
     await this.replace(next);
   }
 

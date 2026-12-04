@@ -40,7 +40,7 @@ test("adds, updates, imports without duplicates, and deletes entries", async () 
   assert.equal(repository.entries.length, 1);
 });
 
-test("moves an item to the top and persists its order", async () => {
+test("moves an item to a relative position and persists its order", async () => {
   const repository = new MemoryEntryRepository();
   const service = new EntryService(repository);
   await service.initialize();
@@ -50,16 +50,18 @@ test("moves an item to the top and persists its order", async () => {
   const first = service.all.find((entry) => entry.name === "First");
   assert.ok(first);
 
-  await service.moveToTop(first.id);
+  const third = service.all.find((entry) => entry.name === "Third");
+  assert.ok(third);
+  await service.moveRelative(first.id, third.id, "after");
   assert.deepEqual(
     service.all.map((entry) => entry.name),
-    ["First", "Third", "Second"],
+    ["Third", "First", "Second"],
   );
 
   const reopened = new EntryService(repository);
   await reopened.initialize();
   assert.deepEqual(
     reopened.all.map((entry) => entry.name),
-    ["First", "Third", "Second"],
+    ["Third", "First", "Second"],
   );
 });

@@ -28,6 +28,7 @@ export class AppController {
   private readonly theme: ThemeService;
   private editingId: string | null = null;
   private voiceBaseQuery = "";
+  private draggedEntryId: string | null = null;
 
   constructor(
     private readonly entries: EntryService,
@@ -140,6 +141,47 @@ export class AppController {
       (event) => void this.importBackup(event),
     );
 
+    this.entryList.addEventListener("dragstart", (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const handle = target.closest<HTMLElement>(".entry-drag-handle");
+      const card = handle?.closest<HTMLElement>(".entry-card");
+      const entryId = card?.dataset.entryId;
+      if (!handle || !card || !entryId) return;
+
+      this.draggedEntryId = entryId;
+      event.dataTransfer?.setData("text/plain", entryId);
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+      card.classList.add("is-dragging");
+    });
+    this.entryList.addEventListener("dragover", (event) => {
+      const card = this.getDropTarget(event.target);
+      if (
+        !this.draggedEntryId ||
+        !card ||
+        card.dataset.entryId === this.draggedEntryId
+      )
+        return;
+
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      this.clearDropIndicators();
+      const placement = this.getDropPlacement(event, card);
+      card.classList.add(placement === "before" ? "drop-before" : "drop-after");
+    });
+    this.entryList.addEventListener("drop", (event) => {
+      const card = this.getDropTarget(event.target);
+      const entryId = card?.dataset.entryId;
+      if (!this.draggedEntryId || !entryId || entryId === this.draggedEntryId)
+        return;
+
+      event.preventDefault();
+      const placement = this.getDropPlacement(event, card);
+      void this.moveEntry(this.draggedEntryId, entryId, placement);
+      this.clearDragState();
+    });
+    this.entryList.addEventListener("dragend", () => this.clearDragState());
+
     document.addEventListener("keydown", (event) =>
       this.handleDocumentKeydown(event),
     );
@@ -191,7 +233,6 @@ export class AppController {
           onCopy: (item) => void this.copyEntry(item),
           onEdit: (item) => this.openForm(item),
           onDelete: (item) => void this.deleteEntry(item),
-          onMoveToTop: (item) => void this.moveEntryToTop(item),
         },
         this.entryList,
       ),
@@ -262,15 +303,45 @@ export class AppController {
     }
   }
 
-  private async moveEntryToTop(entry: Entry): Promise<void> {
+  private async moveEntry(
+    entryId: string,
+    targetId: string,
+    placement: "before" | "after",
+  ): Promise<void> {
     try {
-      await this.entries.moveToTop(entry.id);
-      this.searchInput.value = "";
+      await this.entries.moveRelative(entryId, targetId, placement);
       this.render();
-      this.toast.show(`${entry.name} moved to the top.`);
     } catch {
       this.toast.show("Could not change the item order.");
     }
+  }
+
+  private getDropTarget(target: EventTarget | null): HTMLElement | null {
+    return target instanceof Element
+      ? target.closest<HTMLElement>(".entry-card")
+      : null;
+  }
+
+  private getDropPlacement(
+    event: DragEvent,
+    card: HTMLElement,
+  ): "before" | "after" {
+    const bounds = card.getBoundingClientRect();
+    return event.clientY < bounds.top + bounds.height / 2 ? "before" : "after";
+  }
+
+  private clearDropIndicators(): void {
+    this.entryList
+      .querySelectorAll(".drop-before, .drop-after")
+      .forEach((card) => card.classList.remove("drop-before", "drop-after"));
+  }
+
+  private clearDragState(): void {
+    this.draggedEntryId = null;
+    this.entryList
+      .querySelectorAll(".is-dragging")
+      .forEach((card) => card.classList.remove("is-dragging"));
+    this.clearDropIndicators();
   }
 
   private exportBackup(): void {

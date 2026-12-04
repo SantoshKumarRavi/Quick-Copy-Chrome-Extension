@@ -4,7 +4,6 @@ export interface EntryCardActions {
   readonly onCopy: (entry: Entry) => void;
   readonly onEdit: (entry: Entry) => void;
   readonly onDelete: (entry: Entry) => void;
-  readonly onMoveToTop: (entry: Entry) => void;
 }
 
 let tooltipSequence = 0;
@@ -16,14 +15,22 @@ export function createEntryCard(
 ): HTMLElement {
   const card = document.createElement("article");
   card.className = "entry-card";
+  card.dataset.entryId = entry.id;
 
   const heading = document.createElement("div");
   heading.className = "entry-heading";
+  const dragHandle = document.createElement("button");
+  dragHandle.className = "entry-drag-handle";
+  dragHandle.type = "button";
+  dragHandle.draggable = true;
+  dragHandle.textContent = "⠿";
+  dragHandle.setAttribute("aria-label", `Drag ${entry.name} to reorder`);
+  dragHandle.title = "Drag to reorder";
   const name = document.createElement("h2");
   name.className = "entry-name";
   name.textContent = entry.name;
   name.title = entry.name;
-  heading.append(name);
+  heading.append(dragHandle, name);
 
   const preview = document.createElement("p");
   preview.className = "entry-preview";
@@ -83,7 +90,6 @@ export function createEntryCard(
       closeActionMenus(entryList);
       actions.onEdit(entry);
     }),
-    createMenuItem("Move to top", () => actions.onMoveToTop(entry)),
     createMenuItem("Delete", () => actions.onDelete(entry), true),
   );
 
