@@ -21,7 +21,7 @@ export function hideVisibleValueTooltip(): void {
   clearTooltipHideTimer();
   activeTooltipCard?.classList.remove("show-value-tooltip");
   activeTooltipCard
-    ?.querySelector(".entry-preview")
+    ?.querySelector(".value-preview-button")
     ?.removeAttribute("aria-describedby");
   activeTooltip?.remove();
   activeTooltip = null;
@@ -49,7 +49,6 @@ export function createEntryCard(
   const preview = document.createElement("p");
   preview.className = "entry-preview";
   preview.textContent = entry.value;
-  preview.tabIndex = 0;
 
   const tooltip = document.createElement("div");
   tooltip.className = "value-tooltip";
@@ -57,21 +56,31 @@ export function createEntryCard(
   tooltip.setAttribute("role", "tooltip");
   tooltip.draggable = false;
   tooltip.textContent = entry.value;
-  const showTooltipIfClipped = (): void => {
-    if (!isPreviewClipped(preview)) return;
+  const previewButton = document.createElement("button");
+  previewButton.className = "icon-button value-preview-button";
+  previewButton.type = "button";
+  previewButton.textContent = "ⓘ";
+  previewButton.hidden = true;
+  previewButton.title = `Preview full value for ${entry.name}`;
+  previewButton.setAttribute(
+    "aria-label",
+    `Preview full value for ${entry.name}`,
+  );
+
+  const showTooltip = (): void => {
     hideVisibleValueTooltip();
-    preview.setAttribute("aria-describedby", tooltip.id);
+    previewButton.setAttribute("aria-describedby", tooltip.id);
     card.classList.add("show-value-tooltip");
     tooltip.classList.add("is-visible");
     activeTooltip = tooltip;
     activeTooltipCard = card;
     document.body.append(tooltip);
-    positionTooltip(tooltip, preview, card);
+    positionTooltip(tooltip, previewButton, card);
   };
   const hideTooltip = (): void => {
     clearTooltipHideTimer();
     card.classList.remove("show-value-tooltip");
-    preview.removeAttribute("aria-describedby");
+    previewButton.removeAttribute("aria-describedby");
     tooltip.remove();
     if (activeTooltip === tooltip) {
       activeTooltip = null;
@@ -82,8 +91,8 @@ export function createEntryCard(
     clearTooltipHideTimer();
     activeTooltipHideTimer = window.setTimeout(hideTooltip, 180);
   };
-  preview.addEventListener("pointerenter", showTooltipIfClipped);
-  preview.addEventListener("focus", showTooltipIfClipped);
+  previewButton.addEventListener("pointerenter", showTooltip);
+  previewButton.addEventListener("focus", showTooltip);
   card.addEventListener("pointerleave", scheduleHideTooltip);
   tooltip.addEventListener("pointerenter", clearTooltipHideTimer);
   tooltip.addEventListener("pointerleave", scheduleHideTooltip);
@@ -150,20 +159,23 @@ export function createEntryCard(
   });
 
   menuWrap.append(menuToggle, menu);
-  controls.append(copy, menuWrap);
+  controls.append(copy, menuWrap, previewButton);
   card.append(heading, preview);
   if (tagList.childElementCount > 0) card.append(tagList);
   card.append(controls);
+  requestAnimationFrame(() => {
+    previewButton.hidden = !isPreviewClipped(preview);
+  });
   return card;
 }
 
 function positionTooltip(
   tooltip: HTMLElement,
-  preview: HTMLElement,
+  trigger: HTMLElement,
   card: HTMLElement,
 ): void {
   const cardBounds = card.getBoundingClientRect();
-  const previewBounds = preview.getBoundingClientRect();
+  const triggerBounds = trigger.getBoundingClientRect();
   const width = Math.min(
     Math.max(1, cardBounds.width - 24),
     Math.max(1, window.innerWidth - 24),
@@ -182,15 +194,15 @@ function positionTooltip(
   tooltip.style.maxHeight = `${maxHeight}px`;
 
   const tooltipHeight = tooltip.getBoundingClientRect().height;
-  const belowSpace = window.innerHeight - previewBounds.bottom - 12;
-  const aboveSpace = previewBounds.top - 12;
+  const belowSpace = window.innerHeight - triggerBounds.bottom - 12;
+  const aboveSpace = triggerBounds.top - 12;
   const placeBelow = belowSpace >= tooltipHeight || belowSpace >= aboveSpace;
   const top = placeBelow
     ? Math.min(
-        previewBounds.bottom + 5,
+        triggerBounds.bottom + 5,
         window.innerHeight - tooltipHeight - 12,
       )
-    : Math.max(12, previewBounds.top - tooltipHeight - 5);
+    : Math.max(12, triggerBounds.top - tooltipHeight - 5);
   tooltip.style.top = `${top}px`;
 }
 

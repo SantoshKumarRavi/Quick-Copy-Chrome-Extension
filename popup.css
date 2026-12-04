@@ -640,6 +640,16 @@ body {
   background: var(--surface-hover);
   color: var(--ink);
 }
+.value-preview-button {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border: 1px solid var(--line);
+  font-size: 15px;
+}
+.value-preview-button[hidden] {
+  display: none;
+}
 .icon-button.delete:hover {
   background: color-mix(in srgb, var(--danger) 12%, var(--surface));
   color: var(--danger);
