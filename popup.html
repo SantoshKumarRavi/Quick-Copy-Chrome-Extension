@@ -14,31 +14,53 @@
           <h1>Quick Copy</h1>
           <p>Your details, ready when you are</p>
         </div>
-        <button
-          id="theme-toggle"
-          class="theme-toggle"
-          type="button"
-          aria-label="Switch to dark mode"
-          title="Switch to dark mode"
-          aria-pressed="false"
-        >
-          ☾ Dark
-        </button>
-        <button
-          id="manage-tags"
-          class="button button-secondary tag-manager-button"
-          type="button"
-          aria-label="Create or view tags"
-        >
-          ＋ Tag
-        </button>
-        <button
-          id="add-toggle"
-          class="button button-primary add-button"
-          type="button"
-        >
-          <span aria-hidden="true">＋</span> Add
-        </button>
+        <div class="top-actions-wrap">
+          <button
+            id="top-actions-toggle"
+            class="icon-button top-actions-toggle"
+            type="button"
+            aria-label="Open actions menu"
+            aria-haspopup="menu"
+            aria-expanded="false"
+          >
+            ⋯
+          </button>
+          <div
+            id="top-actions-menu"
+            class="top-actions-menu"
+            role="menu"
+            hidden
+          >
+            <button
+              id="theme-toggle"
+              class="top-menu-item theme-toggle"
+              type="button"
+              aria-label="Switch to dark mode"
+              title="Switch to dark mode"
+              aria-pressed="false"
+              role="menuitem"
+            >
+              ☾ Dark
+            </button>
+            <button
+              id="manage-tags"
+              class="top-menu-item"
+              type="button"
+              aria-label="Create or view tags"
+              role="menuitem"
+            >
+              ＋ Create tag
+            </button>
+            <button
+              id="add-toggle"
+              class="top-menu-item add-menu-item"
+              type="button"
+              role="menuitem"
+            >
+              ＋ Add item
+            </button>
+          </div>
+        </div>
       </header>
 
       <form id="entry-form" class="entry-form" hidden>

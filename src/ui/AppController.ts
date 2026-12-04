@@ -23,6 +23,11 @@ export class AppController {
     getElement<HTMLFormElement>("#tag-create-form");
   private readonly tagNameInput = getElement<HTMLInputElement>("#new-tag-name");
   private readonly tagCatalog = getElement<HTMLElement>("#tag-catalog");
+  private readonly topActionsButton = getElement<HTMLButtonElement>(
+    "#top-actions-toggle",
+  );
+  private readonly topActionsMenu =
+    getElement<HTMLElement>("#top-actions-menu");
   private readonly entryList = getElement<HTMLElement>("#entry-list");
   private readonly emptyState = getElement<HTMLElement>("#empty-state");
   private readonly emptyTitle = getElement<HTMLElement>("#empty-title");
@@ -105,7 +110,11 @@ export class AppController {
   }
 
   private attachEventHandlers(): void {
+    this.topActionsButton.addEventListener("click", () => {
+      this.setTopActionsMenuOpen(this.topActionsMenu.hidden);
+    });
     this.themeButton.addEventListener("click", () => {
+      this.closeTopActionsMenu();
       void this.theme
         .toggle()
         .catch(() => this.toast.show("Could not save your theme preference."));
@@ -115,6 +124,7 @@ export class AppController {
       () => {
         if (this.form.hidden) this.openForm();
         else this.closeForm();
+        this.closeTopActionsMenu();
       },
     );
     this.emptyAddButton.addEventListener("click", () => this.openForm());
@@ -131,6 +141,7 @@ export class AppController {
     getElement<HTMLButtonElement>("#manage-tags").addEventListener(
       "click",
       () => {
+        this.closeTopActionsMenu();
         this.tagPanel.hidden = !this.tagPanel.hidden;
         if (this.tagPanel.hidden) return;
         this.form.hidden = true;
@@ -257,10 +268,29 @@ export class AppController {
     );
     document.addEventListener("click", (event) => {
       const target = event.target;
+      if (
+        !(target instanceof Element) ||
+        !target.closest(".top-actions-wrap")
+      ) {
+        this.closeTopActionsMenu();
+      }
       if (!(target instanceof Element) || !target.closest(".entry-menu-wrap")) {
         closeActionMenus(this.entryList);
       }
     });
+  }
+
+  private setTopActionsMenuOpen(isOpen: boolean): void {
+    this.topActionsMenu.hidden = !isOpen;
+    this.topActionsButton.setAttribute("aria-expanded", String(isOpen));
+    this.topActionsButton.setAttribute(
+      "aria-label",
+      isOpen ? "Close actions menu" : "Open actions menu",
+    );
+  }
+
+  private closeTopActionsMenu(): void {
+    this.setTopActionsMenuOpen(false);
   }
 
   private updateThemeButton(theme: Theme): void {
@@ -699,6 +729,7 @@ export class AppController {
     }
 
     if (event.key === "Escape") {
+      this.closeTopActionsMenu();
       closeActionMenus(this.entryList);
       this.backupPanel.hidden = true;
       if (!this.form.hidden) this.closeForm();
