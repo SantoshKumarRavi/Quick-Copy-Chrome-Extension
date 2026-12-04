@@ -276,7 +276,12 @@ body {
   border: 1px solid var(--line);
   border-radius: 11px;
   padding: 11px 10px 10px 13px;
-  transition: border 0.15s;
+  transition:
+    border 0.15s,
+    transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 0.16s,
+    box-shadow 0.16s,
+    opacity 0.16s;
 }
 .entry-card.show-value-tooltip {
   z-index: 5;
@@ -295,16 +300,25 @@ body {
   min-width: 0;
 }
 .entry-drag-handle {
-  flex: 0 0 16px;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 30px;
   padding: 0;
-  border: 0;
-  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface-hover);
   color: var(--muted);
+  display: grid;
+  place-items: center;
   font: inherit;
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1;
   cursor: grab;
   user-select: none;
+}
+.entry-drag-handle:hover {
+  border-color: var(--accent-border);
+  color: var(--green);
 }
 .entry-drag-handle:active {
   cursor: grabbing;
@@ -315,25 +329,30 @@ body {
   border-radius: 3px;
 }
 .entry-card.is-dragging {
-  opacity: 0.45;
+  opacity: 0.3;
+  transform: scale(0.985);
 }
-.entry-card.drop-before::before,
-.entry-card.drop-after::after {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  z-index: 20;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--green);
-  content: "";
-  pointer-events: none;
+.entry-card.drop-before,
+.entry-card.drop-after {
+  z-index: 2;
+  border-color: var(--green);
+  background: var(--mint);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--green) 22%, transparent);
 }
-.entry-card.drop-before::before {
-  top: -5px;
+.entry-card.drop-before {
+  border-top-width: 3px;
+  transform: translateY(4px);
 }
-.entry-card.drop-after::after {
-  bottom: -5px;
+.entry-card.drop-after {
+  border-bottom-width: 3px;
+  transform: translateY(-4px);
+}
+.drag-preview-image {
+  z-index: 9999;
+  opacity: 0.96;
+  border-color: var(--green);
+  box-shadow: 0 12px 26px #0006;
+  transform: rotate(1deg) scale(1.015);
 }
 .entry-name {
   font-size: 12px;

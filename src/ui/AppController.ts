@@ -29,6 +29,9 @@ export class AppController {
   private editingId: string | null = null;
   private voiceBaseQuery = "";
   private draggedEntryId: string | null = null;
+  private dragPointerY: number | null = null;
+  private autoScrollFrame: number | null = null;
+  private previousScrollFrameTime = 0;
 
   constructor(
     private readonly entries: EntryService,
@@ -150,8 +153,10 @@ export class AppController {
       if (!handle || !card || !entryId) return;
 
       this.draggedEntryId = entryId;
+      this.dragPointerY = event.clientY;
       event.dataTransfer?.setData("text/plain", entryId);
       if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+      this.setDragPreview(event, card);
       card.classList.add("is-dragging");
     });
     this.entryList.addEventListener("dragover", (event) => {
@@ -165,6 +170,8 @@ export class AppController {
 
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      this.dragPointerY = event.clientY;
+      this.startAutoScroll();
       this.clearDropIndicators();
       const placement = this.getDropPlacement(event, card);
       card.classList.add(placement === "before" ? "drop-before" : "drop-after");
@@ -177,10 +184,22 @@ export class AppController {
 
       event.preventDefault();
       const placement = this.getDropPlacement(event, card);
-      void this.moveEntry(this.draggedEntryId, entryId, placement);
+      const draggedEntryId = this.draggedEntryId;
       this.clearDragState();
+      void this.moveEntry(draggedEntryId, entryId, placement);
     });
     this.entryList.addEventListener("dragend", () => this.clearDragState());
+    this.entryList.addEventListener("dragleave", (event) => {
+      if (
+        event.relatedTarget instanceof Node &&
+        this.entryList.contains(event.relatedTarget)
+      )
+        return;
+      this.dragPointerY = null;
+      if (this.autoScrollFrame !== null)
+        window.cancelAnimationFrame(this.autoScrollFrame);
+      this.autoScrollFrame = null;
+    });
 
     document.addEventListener("keydown", (event) =>
       this.handleDocumentKeydown(event),
@@ -202,7 +221,9 @@ export class AppController {
     this.themeButton.title = `Switch to ${nextTheme} mode`;
   }
 
-  private render(): void {
+  private render(
+    previousPositions?: ReadonlyMap<string, { left: number; top: number }>,
+  ): void {
     const allEntries = this.entries.all;
     const matchingEntries = this.search.filter(
       allEntries,
@@ -238,6 +259,7 @@ export class AppController {
       ),
     );
     this.entryList.append(...cards);
+    if (previousPositions) this.animateCardPositions(previousPositions);
   }
 
   private openForm(entry?: Entry): void {
@@ -309,8 +331,9 @@ export class AppController {
     placement: "before" | "after",
   ): Promise<void> {
     try {
+      const previousPositions = this.captureCardPositions();
       await this.entries.moveRelative(entryId, targetId, placement);
-      this.render();
+      this.render(previousPositions);
     } catch {
       this.toast.show("Could not change the item order.");
     }
@@ -338,10 +361,128 @@ export class AppController {
 
   private clearDragState(): void {
     this.draggedEntryId = null;
+    this.dragPointerY = null;
+    if (this.autoScrollFrame !== null)
+      window.cancelAnimationFrame(this.autoScrollFrame);
+    this.autoScrollFrame = null;
+    this.previousScrollFrameTime = 0;
     this.entryList
       .querySelectorAll(".is-dragging")
       .forEach((card) => card.classList.remove("is-dragging"));
     this.clearDropIndicators();
+  }
+
+  private setDragPreview(event: DragEvent, card: HTMLElement): void {
+    if (!event.dataTransfer) return;
+
+    const bounds = card.getBoundingClientRect();
+    const preview = card.cloneNode(true) as HTMLElement;
+    preview.classList.remove("is-dragging", "drop-before", "drop-after");
+    preview.classList.add("drag-preview-image");
+    Object.assign(preview.style, {
+      position: "fixed",
+      left: "-10000px",
+      top: "-10000px",
+      width: `${bounds.width}px`,
+      pointerEvents: "none",
+    });
+    document.body.append(preview);
+    event.dataTransfer.setDragImage(
+      preview,
+      Math.max(0, Math.min(event.clientX - bounds.left, bounds.width)),
+      Math.max(0, Math.min(event.clientY - bounds.top, bounds.height)),
+    );
+    window.setTimeout(() => preview.remove(), 0);
+  }
+
+  private startAutoScroll(): void {
+    if (this.autoScrollFrame !== null) return;
+    this.previousScrollFrameTime = 0;
+    this.autoScrollFrame = window.requestAnimationFrame((time) =>
+      this.autoScroll(time),
+    );
+  }
+
+  private autoScroll(time: number): void {
+    this.autoScrollFrame = null;
+    if (!this.draggedEntryId || this.dragPointerY === null) return;
+
+    const bounds = this.entryList.getBoundingClientRect();
+    const edgeZone = 64;
+    let direction = 0;
+    let intensity = 0;
+    if (this.dragPointerY < bounds.top + edgeZone) {
+      direction = -1;
+      intensity = Math.min(
+        1,
+        (bounds.top + edgeZone - this.dragPointerY) / edgeZone,
+      );
+    } else if (this.dragPointerY > bounds.bottom - edgeZone) {
+      direction = 1;
+      intensity = Math.min(
+        1,
+        (this.dragPointerY - (bounds.bottom - edgeZone)) / edgeZone,
+      );
+    }
+
+    if (direction !== 0) {
+      const elapsed = this.previousScrollFrameTime
+        ? Math.min(32, time - this.previousScrollFrameTime)
+        : 16;
+      const pixelsPerFrame = (3 + intensity * 15) * (elapsed / 16);
+      const previousScrollTop = this.entryList.scrollTop;
+      this.entryList.scrollTop += direction * pixelsPerFrame;
+      if (this.entryList.scrollTop === previousScrollTop) return;
+    } else {
+      this.previousScrollFrameTime = 0;
+      return;
+    }
+
+    this.previousScrollFrameTime = time;
+    this.autoScrollFrame = window.requestAnimationFrame((nextTime) =>
+      this.autoScroll(nextTime),
+    );
+  }
+
+  private captureCardPositions(): Map<string, { left: number; top: number }> {
+    return new Map(
+      Array.from(
+        this.entryList.querySelectorAll<HTMLElement>(".entry-card"),
+        (card) => [
+          card.dataset.entryId ?? "",
+          {
+            left: card.getBoundingClientRect().left,
+            top: card.getBoundingClientRect().top,
+          },
+        ],
+      ),
+    );
+  }
+
+  private animateCardPositions(
+    previousPositions: ReadonlyMap<string, { left: number; top: number }>,
+  ): void {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    for (const card of this.entryList.querySelectorAll<HTMLElement>(
+      ".entry-card",
+    )) {
+      const previous = previousPositions.get(card.dataset.entryId ?? "");
+      if (!previous) continue;
+
+      const current = card.getBoundingClientRect();
+      const x = previous.left - current.left;
+      const y = previous.top - current.top;
+      if (x === 0 && y === 0) continue;
+
+      card.animate(
+        [
+          { transform: `translate(${x}px, ${y}px)` },
+          { transform: "translate(0, 0)" },
+        ],
+        { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+      );
+    }
   }
 
   private exportBackup(): void {
