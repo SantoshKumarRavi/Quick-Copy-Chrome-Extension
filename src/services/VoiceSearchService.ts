@@ -17,6 +17,7 @@ export class VoiceSearchService {
   private discardResults = false;
   private finalTranscript = "";
   private interimTranscript = "";
+  private sessionId = 0;
   private restartTimer: number | undefined;
 
   constructor(
@@ -51,6 +52,7 @@ export class VoiceSearchService {
     }
 
     const language = navigator.language || "en-US";
+    const sessionId = ++this.sessionId;
     this.recognizer = recognizer;
     this.preparing = true;
     this.stopRequested = false;
@@ -103,7 +105,7 @@ export class VoiceSearchService {
       recognizer.maxAlternatives = 1;
       // Never fall back to a remote speech service for voice queries.
       recognizer.processLocally = true;
-      this.attachEvents(recognizer, language);
+      this.attachEvents(recognizer, language, sessionId);
       this.shouldListen = true;
       recognizer.start();
     } catch (error) {
@@ -125,27 +127,33 @@ export class VoiceSearchService {
       this.discardResults = true;
       this.finalTranscript = "";
       this.interimTranscript = "";
+      this.setListening(false);
+      this.callbacks.onStatus("");
     }
     if (this.preparing) {
-      this.callbacks.onStatus(`Stopping ${this.activityName}.`);
+      if (!discardPendingResults)
+        this.callbacks.onStatus(`Stopping ${this.activityName}.`);
       return;
     }
     window.clearTimeout(this.restartTimer);
     this.recognizer?.stop();
-    this.callbacks.onStatus(`Stopping ${this.activityName}.`);
+    if (!discardPendingResults)
+      this.callbacks.onStatus(`Stopping ${this.activityName}.`);
   }
 
   private attachEvents(
     recognizer: OnDeviceSpeechRecognizer,
     language: string,
+    sessionId: number,
   ): void {
     recognizer.onstart = () => {
+      if (sessionId !== this.sessionId) return;
       this.setListening(true);
       this.callbacks.onStatus(`Listening. Speak to ${this.verb}.`);
     };
 
     recognizer.onresult = (event) => {
-      if (this.discardResults) return;
+      if (sessionId !== this.sessionId || this.discardResults) return;
       this.receivedResult = true;
       this.interimTranscript = "";
 
@@ -179,6 +187,7 @@ export class VoiceSearchService {
     };
 
     recognizer.onerror = (event) => {
+      if (sessionId !== this.sessionId) return;
       // A no-speech event is a normal pause. The end handler restarts capture.
       if (event.error === "no-speech") return;
       if (event.error === "aborted" && this.stopRequested) return;
@@ -191,6 +200,7 @@ export class VoiceSearchService {
     };
 
     recognizer.onend = () => {
+      if (sessionId !== this.sessionId) return;
       if (this.interimTranscript && !this.discardResults) {
         this.finalTranscript = appendWords(
           this.finalTranscript,
@@ -203,7 +213,7 @@ export class VoiceSearchService {
       if (this.shouldListen && !this.receivedError) {
         this.callbacks.onStatus(`Listening. Speak to ${this.verb}.`);
         this.restartTimer = window.setTimeout(() => {
-          if (!this.shouldListen) return;
+          if (sessionId !== this.sessionId || !this.shouldListen) return;
           try {
             recognizer.start();
           } catch {
