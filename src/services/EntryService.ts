@@ -77,6 +77,26 @@ export class EntryService {
       await this.replace(next);
   }
 
+  async renameTag(currentName: string, nextName: string): Promise<void> {
+    const currentTag = currentName.toLocaleLowerCase();
+    let changed = false;
+    const next = this.entries.map((entry) => {
+      const tags = entry.tags ?? [];
+      if (!tags.some((tag) => tag.toLocaleLowerCase() === currentTag))
+        return entry;
+
+      changed = true;
+      return {
+        ...entry,
+        tags: tags.map((tag) =>
+          tag.toLocaleLowerCase() === currentTag ? nextName : tag,
+        ),
+        updatedAt: Date.now(),
+      };
+    });
+    if (changed) await this.replace(next);
+  }
+
   /** Reposition an entry immediately before or after another saved entry. */
   async moveRelative(
     id: string,

@@ -975,6 +975,26 @@ body {
   justify-content: space-between;
   gap: 8px;
 }
+.tag-catalog-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.tag-edit-button {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 7px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.tag-edit-button:hover {
+  background: var(--surface-hover);
+  color: var(--accent);
+}
 .tag-delete-button {
   width: 25px;
   height: 25px;

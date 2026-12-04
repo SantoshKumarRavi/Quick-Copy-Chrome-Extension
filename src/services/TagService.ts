@@ -37,6 +37,27 @@ export class TagService {
     return tag;
   }
 
+  async rename(currentName: string, nextName: string): Promise<string> {
+    const currentTag = this.tags.find((tag) => sameTag(tag, currentName));
+    if (!currentTag) throw new Error("That tag no longer exists.");
+
+    const renamedTag = normalizeTagName(nextName);
+    if (!renamedTag) throw new Error("Enter a tag name.");
+    if (
+      this.tags.some(
+        (tag) => !sameTag(tag, currentTag) && sameTag(tag, renamedTag),
+      )
+    ) {
+      throw new Error("A tag with that name already exists.");
+    }
+    if (currentTag === renamedTag) return currentTag;
+
+    await this.replace(
+      this.tags.map((tag) => (sameTag(tag, currentTag) ? renamedTag : tag)),
+    );
+    return renamedTag;
+  }
+
   async remove(name: string): Promise<void> {
     const next = this.tags.filter((tag) => !sameTag(tag, name));
     if (next.length !== this.tags.length) await this.replace(next);

@@ -71,6 +71,7 @@ export class AppController {
   private readonly voiceNotesCapture: VoiceSearchService;
   private readonly theme: ThemeService;
   private editingId: string | null = null;
+  private editingTagName: string | null = null;
   private voiceBaseQuery = "";
   private voiceNotesBaseText = "";
   private readonly selectedTags = new Set<string>();
@@ -210,6 +211,7 @@ export class AppController {
         this.closeVoiceNotes();
         this.tagFilterPanel.hidden = true;
         this.tagPanel.hidden = !this.tagPanel.hidden;
+        this.resetTagForm();
         if (this.tagPanel.hidden) return;
         this.form.hidden = true;
         this.tagNameInput.focus();
@@ -266,8 +268,13 @@ export class AppController {
     getElement<HTMLButtonElement>("#close-tags").addEventListener(
       "click",
       () => {
+        this.resetTagForm();
         this.tagPanel.hidden = true;
       },
+    );
+    getElement<HTMLButtonElement>("#cancel-tag-edit").addEventListener(
+      "click",
+      () => this.resetTagForm(),
     );
     this.tagCreateForm.addEventListener(
       "submit",
@@ -664,6 +671,14 @@ export class AppController {
         const badge = document.createElement("span");
         badge.className = "entry-tag";
         badge.textContent = tag;
+        const actions = document.createElement("div");
+        actions.className = "tag-catalog-actions";
+        const edit = document.createElement("button");
+        edit.className = "tag-edit-button";
+        edit.type = "button";
+        edit.textContent = "Edit";
+        edit.setAttribute("aria-label", `Edit tag ${tag}`);
+        edit.addEventListener("click", () => this.editTag(tag));
         const remove = document.createElement("button");
         remove.className = "tag-delete-button";
         remove.type = "button";
@@ -671,7 +686,8 @@ export class AppController {
         remove.title = `Delete ${tag}`;
         remove.setAttribute("aria-label", `Delete tag ${tag}`);
         remove.addEventListener("click", () => void this.deleteTag(tag));
-        row.append(badge, remove);
+        actions.append(edit, remove);
+        row.append(badge, actions);
         return row;
       }),
     );
@@ -819,16 +835,63 @@ export class AppController {
     event.preventDefault();
     const previousListPosition = this.captureEntryListPosition();
     try {
-      await this.tags.create(this.tagNameInput.value);
-      this.tagCreateForm.reset();
+      const currentTag = this.editingTagName;
+      let toastMessage = "Tag created. You can assign it to an item now.";
+      if (currentTag) {
+        const renamedTag = await this.tags.rename(
+          currentTag,
+          this.tagNameInput.value,
+        );
+        try {
+          await this.entries.renameTag(currentTag, renamedTag);
+        } catch (error) {
+          try {
+            await this.tags.rename(renamedTag, currentTag);
+          } catch {
+            throw new Error(
+              "Tag rename could not finish. Reload and check the tag manager.",
+            );
+          }
+          throw error;
+        }
+
+        const selectedTag = [...this.selectedTags].find((tag) =>
+          sameTag(tag, currentTag),
+        );
+        if (selectedTag) {
+          this.selectedTags.delete(selectedTag);
+          this.selectedTags.add(renamedTag);
+        }
+        toastMessage = `Tag renamed to “${renamedTag}”.`;
+      } else {
+        await this.tags.create(this.tagNameInput.value);
+      }
+
+      this.resetTagForm();
       this.render(undefined, previousListPosition);
       this.tagNameInput.focus();
-      this.toast.show("Tag created. You can assign it to an item now.");
+      this.toast.show(toastMessage);
     } catch (error) {
       this.toast.show(
         error instanceof Error ? error.message : "Could not create this tag.",
       );
     }
+  }
+
+  private editTag(tag: string): void {
+    this.editingTagName = tag;
+    this.tagNameInput.value = tag;
+    getElement<HTMLButtonElement>("#save-tag").textContent = "Save";
+    getElement<HTMLButtonElement>("#cancel-tag-edit").hidden = false;
+    this.tagNameInput.focus();
+    this.tagNameInput.select();
+  }
+
+  private resetTagForm(): void {
+    this.editingTagName = null;
+    this.tagCreateForm.reset();
+    getElement<HTMLButtonElement>("#save-tag").textContent = "Create";
+    getElement<HTMLButtonElement>("#cancel-tag-edit").hidden = true;
   }
 
   private getEnteredTags(): string[] {
@@ -1100,6 +1163,7 @@ export class AppController {
       this.closeTopActionsMenu();
       closeActionMenus(this.entryList);
       this.tagPanel.hidden = true;
+      this.resetTagForm();
       this.tagFilterPanel.hidden = true;
       if (!this.voiceNotesPanel.hidden) this.closeVoiceNotes();
       if (!this.form.hidden) this.closeForm();
