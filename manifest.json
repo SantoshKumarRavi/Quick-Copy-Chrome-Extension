@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Quick Copy Vault",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "minimum_chrome_version": "116",
   "description": "Save reusable application details locally and copy them with one click.",
   "icons": {

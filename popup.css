@@ -315,6 +315,17 @@ body {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.voice-button .voice-icon-stop {
+  display: none;
+}
+.voice-button[data-state="listening"] .voice-icon-microphone,
+.voice-button[data-state="stopping"] .voice-icon-microphone {
+  display: none;
+}
+.voice-button[data-state="listening"] .voice-icon-stop,
+.voice-button[data-state="stopping"] .voice-icon-stop {
+  display: block;
+}
 .voice-button:hover {
   background: var(--surface-hover);
   color: var(--green);
