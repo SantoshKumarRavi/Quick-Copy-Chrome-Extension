@@ -534,7 +534,7 @@ body {
 .entry-form,
 .backup-panel {
   position: absolute;
-  z-index: 5;
+  z-index: 30;
   left: 10px;
   right: 10px;
   top: 10px;
