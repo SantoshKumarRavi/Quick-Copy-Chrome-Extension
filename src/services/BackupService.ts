@@ -44,7 +44,19 @@ export class BackupService {
         throw new Error("The backup contains an invalid item.");
       }
 
-      const content = normalizeEntryContent(value.name, value.value);
+      if (
+        value.tags !== undefined &&
+        (!Array.isArray(value.tags) ||
+          !value.tags.every((tag) => typeof tag === "string"))
+      ) {
+        throw new Error("The backup contains invalid tags.");
+      }
+
+      const content = normalizeEntryContent(
+        value.name,
+        value.value,
+        (value.tags as string[] | undefined) ?? [],
+      );
       if (!content) throw new Error("The backup contains an empty item.");
       return content;
     });

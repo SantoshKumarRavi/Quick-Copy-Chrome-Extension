@@ -19,15 +19,29 @@ export class EntryService {
     this.entries = await this.repository.load();
   }
 
-  async add(name: string, value: string): Promise<void> {
-    const content = normalizeEntryContent(name, value);
+  async add(
+    name: string,
+    value: string,
+    tags: readonly string[] = [],
+  ): Promise<void> {
+    const content = normalizeEntryContent(name, value, tags);
     if (!content) throw new Error("Enter both a name and a value.");
 
     await this.replace([createEntry(content), ...this.entries]);
   }
 
-  async update(id: string, name: string, value: string): Promise<void> {
-    const content = normalizeEntryContent(name, value);
+  async update(
+    id: string,
+    name: string,
+    value: string,
+    tags?: readonly string[],
+  ): Promise<void> {
+    const existingEntry = this.entries.find((entry) => entry.id === id);
+    const content = normalizeEntryContent(
+      name,
+      value,
+      tags ?? existingEntry?.tags ?? [],
+    );
     if (!content) throw new Error("Enter both a name and a value.");
 
     const next = this.entries.map((entry) =>
@@ -66,7 +80,11 @@ export class EntryService {
     const additions: Entry[] = [];
 
     for (const content of contents) {
-      const normalized = normalizeEntryContent(content.name, content.value);
+      const normalized = normalizeEntryContent(
+        content.name,
+        content.value,
+        content.tags,
+      );
       if (!normalized) continue;
 
       const key = identityFor(normalized);

@@ -12,7 +12,11 @@ export class AppController {
   private readonly form = getElement<HTMLFormElement>("#entry-form");
   private readonly nameInput = getElement<HTMLInputElement>("#entry-name");
   private readonly valueInput = getElement<HTMLTextAreaElement>("#entry-value");
+  private readonly tagInput = getElement<HTMLInputElement>("#entry-tags");
+  private readonly tagSuggestions =
+    getElement<HTMLDataListElement>("#tag-suggestions");
   private readonly searchInput = getElement<HTMLInputElement>("#search");
+  private readonly tagFilter = getElement<HTMLSelectElement>("#tag-filter");
   private readonly entryList = getElement<HTMLElement>("#entry-list");
   private readonly emptyState = getElement<HTMLElement>("#empty-state");
   private readonly emptyTitle = getElement<HTMLElement>("#empty-title");
@@ -28,6 +32,7 @@ export class AppController {
   private readonly theme: ThemeService;
   private editingId: string | null = null;
   private voiceBaseQuery = "";
+  private selectedTag = "";
   private draggedEntryId: string | null = null;
   private dragPointerY: number | null = null;
   private autoScrollFrame: number | null = null;
@@ -97,6 +102,10 @@ export class AppController {
     );
     this.form.addEventListener("submit", (event) => void this.saveForm(event));
     this.searchInput.addEventListener("input", () => this.render());
+    this.tagFilter.addEventListener("change", () => {
+      this.selectedTag = this.tagFilter.value;
+      this.render();
+    });
     this.searchInput.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       this.searchInput.value = "";
@@ -225,9 +234,11 @@ export class AppController {
     previousPositions?: ReadonlyMap<string, { left: number; top: number }>,
   ): void {
     const allEntries = this.entries.all;
+    this.renderTagChoices(allEntries);
     const matchingEntries = this.search.filter(
       allEntries,
       this.searchInput.value,
+      this.selectedTag,
     );
     this.countLabel.textContent = `${allEntries.length} ${allEntries.length === 1 ? "item" : "items"}`;
     this.entryList.replaceChildren();
@@ -262,6 +273,51 @@ export class AppController {
     if (previousPositions) this.animateCardPositions(previousPositions);
   }
 
+  private renderTagChoices(entries: readonly Entry[]): void {
+    const uniqueTags = new Map<string, string>();
+    for (const entry of entries) {
+      for (const tag of entry.tags ?? []) {
+        const key = tag.toLocaleLowerCase();
+        if (!uniqueTags.has(key)) uniqueTags.set(key, tag);
+      }
+    }
+
+    const tags = [...uniqueTags.values()].sort((first, second) =>
+      first.localeCompare(second),
+    );
+    if (
+      this.selectedTag &&
+      !tags.some(
+        (tag) =>
+          tag.toLocaleLowerCase() === this.selectedTag.toLocaleLowerCase(),
+      )
+    ) {
+      this.selectedTag = "";
+    }
+
+    const allTagsOption = document.createElement("option");
+    allTagsOption.value = "";
+    allTagsOption.textContent = "All tags";
+    this.tagFilter.replaceChildren(
+      allTagsOption,
+      ...tags.map((tag) => {
+        const option = document.createElement("option");
+        option.value = tag;
+        option.textContent = tag;
+        return option;
+      }),
+    );
+    this.tagFilter.value = this.selectedTag;
+
+    this.tagSuggestions.replaceChildren(
+      ...tags.map((tag) => {
+        const option = document.createElement("option");
+        option.value = tag;
+        return option;
+      }),
+    );
+  }
+
   private openForm(entry?: Entry): void {
     this.editingId = entry?.id ?? null;
     getElement<HTMLElement>("#form-title").textContent = entry
@@ -272,6 +328,7 @@ export class AppController {
       : "Save item";
     this.nameInput.value = entry?.name ?? "";
     this.valueInput.value = entry?.value ?? "";
+    this.tagInput.value = entry?.tags?.join(", ") ?? "";
     this.form.hidden = false;
     this.backupPanel.hidden = true;
     this.nameInput.focus();
@@ -291,8 +348,14 @@ export class AppController {
           this.editingId,
           this.nameInput.value,
           this.valueInput.value,
+          this.getEnteredTags(),
         );
-      else await this.entries.add(this.nameInput.value, this.valueInput.value);
+      else
+        await this.entries.add(
+          this.nameInput.value,
+          this.valueInput.value,
+          this.getEnteredTags(),
+        );
 
       const wasEditing = this.editingId !== null;
       this.closeForm();
@@ -303,6 +366,13 @@ export class AppController {
         error instanceof Error ? error.message : "Could not save this item.",
       );
     }
+  }
+
+  private getEnteredTags(): string[] {
+    return this.tagInput.value
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean);
   }
 
   private async copyEntry(entry: Entry): Promise<void> {

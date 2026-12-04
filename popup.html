@@ -66,6 +66,18 @@
           placeholder="Type or paste your reusable text"
           required
         ></textarea>
+        <label for="entry-tags">Tags</label>
+        <input
+          id="entry-tags"
+          name="tags"
+          list="tag-suggestions"
+          placeholder="e.g. Personal, Work"
+          autocomplete="off"
+        />
+        <datalist id="tag-suggestions"></datalist>
+        <p class="form-help">
+          Separate tags with commas. Type a new name to create one.
+        </p>
         <div class="form-actions">
           <button id="save-entry" class="button button-primary" type="submit">
             Save item
@@ -103,6 +115,12 @@
           class="visually-hidden"
           aria-live="polite"
         ></span>
+      </div>
+      <div class="tag-filter-row">
+        <label for="tag-filter">Filter by tag</label>
+        <select id="tag-filter" aria-label="Filter items by tag">
+          <option value="">All tags</option>
+        </select>
       </div>
       <div class="list-meta">
         <span id="entry-count">0 items</span

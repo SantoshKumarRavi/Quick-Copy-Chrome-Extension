@@ -63,6 +63,15 @@ export function createEntryCard(
     }
   });
 
+  const tagList = document.createElement("div");
+  tagList.className = "entry-tags";
+  for (const tag of entry.tags ?? []) {
+    const badge = document.createElement("span");
+    badge.className = "entry-tag";
+    badge.textContent = tag;
+    tagList.append(badge);
+  }
+
   const controls = document.createElement("div");
   controls.className = "entry-controls";
   const copy = document.createElement("button");
@@ -109,7 +118,9 @@ export function createEntryCard(
 
   menuWrap.append(menuToggle, menu);
   controls.append(copy, menuWrap);
-  card.append(heading, preview, tooltip, controls);
+  card.append(heading, preview, tooltip);
+  if (tagList.childElementCount > 0) card.append(tagList);
+  card.append(controls);
   return card;
 }
 
