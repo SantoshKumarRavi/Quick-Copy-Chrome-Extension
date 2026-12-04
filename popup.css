@@ -440,6 +440,7 @@ body {
   border: 1px solid var(--line);
   border-radius: 11px;
   padding: 11px 10px 10px 13px;
+  cursor: grab;
   transition:
     border 0.15s,
     transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
@@ -463,34 +464,9 @@ body {
   gap: 7px;
   min-width: 0;
 }
-.entry-drag-handle {
-  flex: 0 0 28px;
-  width: 28px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--surface-hover);
-  color: var(--muted);
-  display: grid;
-  place-items: center;
-  font: inherit;
-  font-size: 18px;
-  line-height: 1;
-  cursor: grab;
-  user-select: none;
-}
-.entry-drag-handle:hover {
-  border-color: var(--accent-border);
-  color: var(--green);
-}
-.entry-drag-handle:active {
+.entry-card:active,
+.entry-card.is-dragging {
   cursor: grabbing;
-}
-.entry-drag-handle:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: 3px;
 }
 .entry-card.is-dragging {
   opacity: 0.3;
@@ -539,7 +515,7 @@ body {
   -webkit-box-orient: vertical;
   overflow: hidden;
   margin: 5px 0 10px;
-  cursor: help;
+  cursor: grab;
 }
 .entry-preview:focus-visible {
   outline: 2px solid var(--focus);

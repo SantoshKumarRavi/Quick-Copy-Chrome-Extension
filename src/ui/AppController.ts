@@ -294,10 +294,17 @@ export class AppController {
     this.entryList.addEventListener("dragstart", (event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      const handle = target.closest<HTMLElement>(".entry-drag-handle");
-      const card = handle?.closest<HTMLElement>(".entry-card");
+      const card = target.closest<HTMLElement>(".entry-card");
       const entryId = card?.dataset.entryId;
-      if (!handle || !card || !entryId) return;
+      if (!card || !entryId) return;
+      if (
+        target.closest(
+          "button, a, input, textarea, select, [contenteditable='true']",
+        )
+      ) {
+        event.preventDefault();
+        return;
+      }
 
       this.draggedEntryId = entryId;
       this.dragPointerY = event.clientY;

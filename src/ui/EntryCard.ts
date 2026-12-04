@@ -15,22 +15,16 @@ export function createEntryCard(
 ): HTMLElement {
   const card = document.createElement("article");
   card.className = "entry-card";
+  card.draggable = true;
   card.dataset.entryId = entry.id;
 
   const heading = document.createElement("div");
   heading.className = "entry-heading";
-  const dragHandle = document.createElement("button");
-  dragHandle.className = "entry-drag-handle";
-  dragHandle.type = "button";
-  dragHandle.draggable = true;
-  dragHandle.textContent = "⠿";
-  dragHandle.setAttribute("aria-label", `Drag ${entry.name} to reorder`);
-  dragHandle.title = "Drag to reorder";
   const name = document.createElement("h2");
   name.className = "entry-name";
   name.textContent = entry.name;
   name.title = entry.name;
-  heading.append(dragHandle, name);
+  heading.append(name);
 
   const preview = document.createElement("p");
   preview.className = "entry-preview";
