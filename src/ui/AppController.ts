@@ -36,12 +36,29 @@ export class AppController {
   private readonly voiceButton = getElement<HTMLButtonElement>("#voice-search");
   private readonly voiceIndicator = getElement<HTMLElement>("#voice-indicator");
   private readonly voiceStatus = getElement<HTMLElement>("#voice-status");
+  private readonly voiceNotesPanel =
+    getElement<HTMLElement>("#voice-notes-panel");
+  private readonly voiceNotesText =
+    getElement<HTMLTextAreaElement>("#voice-notes-text");
+  private readonly voiceNotesListenButton = getElement<HTMLButtonElement>(
+    "#voice-notes-listen",
+  );
+  private readonly voiceNotesIndicator = getElement<HTMLElement>(
+    "#voice-notes-indicator",
+  );
+  private readonly voiceNotesLabel =
+    getElement<HTMLElement>("#voice-notes-label");
+  private readonly voiceNotesStatus = getElement<HTMLElement>(
+    "#voice-notes-status",
+  );
   private readonly themeButton = getElement<HTMLButtonElement>("#theme-toggle");
   private readonly toast = new Toast(getElement<HTMLElement>("#toast"));
   private readonly voiceSearch: VoiceSearchService;
+  private readonly voiceNotesCapture: VoiceSearchService;
   private readonly theme: ThemeService;
   private editingId: string | null = null;
   private voiceBaseQuery = "";
+  private voiceNotesBaseText = "";
   private readonly selectedTags = new Set<string>();
   private draggedEntryId: string | null = null;
   private dragPointerY: number | null = null;
@@ -93,6 +110,47 @@ export class AppController {
       },
       onError: (message) => this.toast.show(message),
     });
+    this.voiceNotesCapture = new VoiceSearchService(
+      {
+        onTranscript: (transcript) => {
+          this.voiceNotesText.value = this.search.appendVoiceTranscript(
+            this.voiceNotesBaseText,
+            transcript,
+          );
+        },
+        onStatus: (status) => {
+          this.voiceNotesStatus.textContent = status;
+          if (status.startsWith("Preparing"))
+            this.setVoiceNotesState("preparing");
+          else if (
+            status.startsWith("Listening") ||
+            status.startsWith("Transcribing")
+          ) {
+            this.setVoiceNotesState("listening");
+          } else if (status.startsWith("Stopping")) {
+            this.setVoiceNotesState("stopping");
+          } else if (!this.voiceNotesCapture.isListening) {
+            this.setVoiceNotesState("idle");
+          }
+        },
+        onListeningChange: (isListening) => {
+          this.voiceNotesListenButton.setAttribute(
+            "aria-pressed",
+            String(isListening),
+          );
+          this.setVoiceNotesState(isListening ? "listening" : "idle");
+        },
+        onPreparingChange: (isPreparing) => {
+          this.voiceNotesListenButton.disabled = isPreparing;
+          if (isPreparing) this.setVoiceNotesState("preparing");
+          else if (this.voiceNotesCapture.isListening)
+            this.setVoiceNotesState("listening");
+          else this.setVoiceNotesState("idle");
+        },
+        onError: (message) => this.toast.show(message),
+      },
+      "transcription",
+    );
   }
 
   async start(): Promise<void> {
@@ -135,11 +193,53 @@ export class AppController {
       "click",
       () => {
         this.closeTopActionsMenu();
+        this.closeVoiceNotes();
         this.tagPanel.hidden = !this.tagPanel.hidden;
         if (this.tagPanel.hidden) return;
         this.form.hidden = true;
         this.tagNameInput.focus();
       },
+    );
+    getElement<HTMLButtonElement>("#voice-notes-open").addEventListener(
+      "click",
+      () => {
+        this.closeTopActionsMenu();
+        if (this.voiceNotesPanel.hidden) {
+          this.voiceSearch.stop();
+          this.voiceNotesPanel.hidden = false;
+          this.form.hidden = true;
+          this.tagPanel.hidden = true;
+          this.voiceNotesText.focus();
+        } else {
+          this.closeVoiceNotes();
+        }
+      },
+    );
+    getElement<HTMLButtonElement>("#close-voice-notes").addEventListener(
+      "click",
+      () => this.closeVoiceNotes(),
+    );
+    this.voiceNotesListenButton.addEventListener("click", () => {
+      if (this.voiceNotesCapture.isListening) {
+        this.voiceNotesCapture.stop();
+      } else {
+        this.voiceNotesBaseText = this.voiceNotesText.value;
+        void this.voiceNotesCapture.start().catch((error: unknown) => {
+          this.toast.show(
+            error instanceof Error
+              ? error.message
+              : "Could not start voice transcription.",
+          );
+        });
+      }
+    });
+    getElement<HTMLButtonElement>("#voice-notes-copy").addEventListener(
+      "click",
+      () => void this.copyVoiceNotes(),
+    );
+    getElement<HTMLButtonElement>("#voice-notes-clear").addEventListener(
+      "click",
+      () => this.clearVoiceNotes(),
     );
     getElement<HTMLButtonElement>("#close-tags").addEventListener(
       "click",
@@ -276,6 +376,48 @@ export class AppController {
 
   private closeTopActionsMenu(): void {
     this.setTopActionsMenuOpen(false);
+  }
+
+  private setVoiceNotesState(
+    state: "idle" | "preparing" | "listening" | "stopping",
+  ): void {
+    const labels = {
+      idle: { label: "Start voice transcription", button: "Speak" },
+      preparing: { label: "Preparing voice transcription", button: "Starting" },
+      listening: { label: "Stop voice transcription", button: "Stop" },
+      stopping: { label: "Stopping voice transcription", button: "Stopping" },
+    } as const;
+    this.voiceNotesListenButton.dataset.state = state;
+    this.voiceNotesListenButton.setAttribute("aria-label", labels[state].label);
+    this.voiceNotesListenButton.title = labels[state].label;
+    this.voiceNotesLabel.textContent = labels[state].button;
+    this.voiceNotesIndicator.textContent = "";
+  }
+
+  private closeVoiceNotes(): void {
+    this.voiceNotesPanel.hidden = true;
+    this.voiceNotesCapture.stop();
+  }
+
+  private clearVoiceNotes(): void {
+    this.voiceNotesCapture.stop(true);
+    this.voiceNotesBaseText = "";
+    this.voiceNotesText.value = "";
+    this.voiceNotesText.focus();
+  }
+
+  private async copyVoiceNotes(): Promise<void> {
+    const text = this.voiceNotesText.value.trim();
+    if (!text) {
+      this.toast.show("There is no voice note to copy yet.");
+      return;
+    }
+    try {
+      await this.clipboard.copy(this.voiceNotesText.value);
+      this.toast.show("Voice note copied.");
+    } catch {
+      this.toast.show("Could not access the clipboard. Try again.");
+    }
   }
 
   private updateThemeButton(theme: Theme): void {
@@ -448,6 +590,7 @@ export class AppController {
     this.nameInput.value = entry?.name ?? "";
     this.valueInput.value = entry?.value ?? "";
     this.tagSelect.value = entry?.tags?.[0] ?? "";
+    this.closeVoiceNotes();
     this.form.hidden = false;
     this.tagPanel.hidden = true;
     this.nameInput.focus();
@@ -768,6 +911,7 @@ export class AppController {
       this.closeTopActionsMenu();
       closeActionMenus(this.entryList);
       this.tagPanel.hidden = true;
+      if (!this.voiceNotesPanel.hidden) this.closeVoiceNotes();
       if (!this.form.hidden) this.closeForm();
     }
   }

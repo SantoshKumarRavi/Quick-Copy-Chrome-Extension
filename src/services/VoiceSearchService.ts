@@ -14,11 +14,15 @@ export class VoiceSearchService {
   private stopRequested = false;
   private receivedResult = false;
   private receivedError = false;
+  private discardResults = false;
   private finalTranscript = "";
   private interimTranscript = "";
   private restartTimer: number | undefined;
 
-  constructor(private readonly callbacks: VoiceSearchCallbacks) {}
+  constructor(
+    private readonly callbacks: VoiceSearchCallbacks,
+    private readonly mode: "search" | "transcription" = "search",
+  ) {}
 
   get isListening(): boolean {
     return this.listening || this.shouldListen;
@@ -31,7 +35,9 @@ export class VoiceSearchService {
     const Recognition =
       speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
     if (!Recognition)
-      throw new Error("Voice search is not supported in this Chrome version.");
+      throw new Error(
+        `${this.activityName} is not supported in this Chrome version.`,
+      );
 
     const recognizer = new Recognition();
     if (
@@ -39,7 +45,9 @@ export class VoiceSearchService {
       typeof Recognition.available !== "function" ||
       typeof Recognition.install !== "function"
     ) {
-      throw new Error("On-device voice search needs a newer Chrome version.");
+      throw new Error(
+        `On-device ${this.activityName} needs a newer Chrome version.`,
+      );
     }
 
     const language = navigator.language || "en-US";
@@ -48,10 +56,11 @@ export class VoiceSearchService {
     this.stopRequested = false;
     this.receivedResult = false;
     this.receivedError = false;
+    this.discardResults = false;
     this.finalTranscript = "";
     this.interimTranscript = "";
     this.callbacks.onPreparingChange(true);
-    this.callbacks.onStatus("Preparing on-device voice search…");
+    this.callbacks.onStatus(`Preparing on-device ${this.activityName}…`);
 
     try {
       let availability = await Recognition.available({
@@ -59,7 +68,9 @@ export class VoiceSearchService {
         processLocally: true,
       });
       if (availability === "downloadable" || availability === "downloading") {
-        this.callbacks.onStatus("Downloading the on-device language pack…");
+        this.callbacks.onStatus(
+          `Downloading the on-device language pack for ${this.activityName}…`,
+        );
         const installed = await Recognition.install({
           langs: [language],
           processLocally: true,
@@ -76,8 +87,13 @@ export class VoiceSearchService {
 
       if (availability !== "available") {
         throw new Error(
-          `On-device voice search is unavailable for ${language}.`,
+          `On-device ${this.activityName} is unavailable for ${language}.`,
         );
+      }
+
+      if (this.stopRequested) {
+        this.callbacks.onStatus("");
+        return;
       }
 
       recognizer.lang = language;
@@ -101,13 +117,22 @@ export class VoiceSearchService {
     }
   }
 
-  stop(): void {
-    if (!this.shouldListen) return;
+  stop(discardPendingResults = false): void {
+    if (!this.shouldListen && !this.preparing) return;
     this.shouldListen = false;
     this.stopRequested = true;
+    if (discardPendingResults) {
+      this.discardResults = true;
+      this.finalTranscript = "";
+      this.interimTranscript = "";
+    }
+    if (this.preparing) {
+      this.callbacks.onStatus(`Stopping ${this.activityName}.`);
+      return;
+    }
     window.clearTimeout(this.restartTimer);
     this.recognizer?.stop();
-    this.callbacks.onStatus("Stopping voice search.");
+    this.callbacks.onStatus(`Stopping ${this.activityName}.`);
   }
 
   private attachEvents(
@@ -116,10 +141,11 @@ export class VoiceSearchService {
   ): void {
     recognizer.onstart = () => {
       this.setListening(true);
-      this.callbacks.onStatus("Listening. Speak to search.");
+      this.callbacks.onStatus(`Listening. Speak to ${this.verb}.`);
     };
 
     recognizer.onresult = (event) => {
+      if (this.discardResults) return;
       this.receivedResult = true;
       this.interimTranscript = "";
 
@@ -144,7 +170,11 @@ export class VoiceSearchService {
       );
       if (transcript) {
         this.callbacks.onTranscript(transcript);
-        this.callbacks.onStatus(`Searching for ${transcript}`);
+        this.callbacks.onStatus(
+          this.mode === "search"
+            ? `Searching for ${transcript}`
+            : "Transcribing speech…",
+        );
       }
     };
 
@@ -161,7 +191,7 @@ export class VoiceSearchService {
     };
 
     recognizer.onend = () => {
-      if (this.interimTranscript) {
+      if (this.interimTranscript && !this.discardResults) {
         this.finalTranscript = appendWords(
           this.finalTranscript,
           this.interimTranscript,
@@ -171,7 +201,7 @@ export class VoiceSearchService {
       }
 
       if (this.shouldListen && !this.receivedError) {
-        this.callbacks.onStatus("Listening. Speak to search.");
+        this.callbacks.onStatus(`Listening. Speak to ${this.verb}.`);
         this.restartTimer = window.setTimeout(() => {
           if (!this.shouldListen) return;
           try {
@@ -181,7 +211,7 @@ export class VoiceSearchService {
             this.setListening(false);
             this.callbacks.onStatus("");
             this.callbacks.onError(
-              "Voice search could not resume. Click the microphone to try again.",
+              `${this.activityName} could not resume. Click the microphone to try again.`,
             );
           }
         }, 250);
@@ -206,14 +236,25 @@ export class VoiceSearchService {
   }
 
   private messageFor(error: string, language: string): string {
+    const activity = this.activityName;
     const messages: Record<string, string> = {
       "not-allowed": "Allow microphone access in Chrome to use voice search.",
       "audio-capture": "No microphone is available.",
-      "language-not-supported": `On-device voice search does not support ${language}.`,
+      "language-not-supported": `On-device ${activity} does not support ${language}.`,
       "service-not-allowed": "On-device voice recognition is unavailable.",
       network: "On-device voice recognition could not start.",
     };
-    return messages[error] ?? "Voice search stopped unexpectedly.";
+    if (error === "not-allowed" && this.mode === "transcription")
+      return "Allow microphone access in Chrome to use voice transcription.";
+    return messages[error] ?? `${activity} stopped unexpectedly.`;
+  }
+
+  private get activityName(): string {
+    return this.mode === "search" ? "voice search" : "voice transcription";
+  }
+
+  private get verb(): string {
+    return this.mode === "search" ? "search" : "transcribe";
   }
 }
 
