@@ -9,6 +9,12 @@ import { VoiceSearchService } from "../services/VoiceSearchService.js";
 import { closeActionMenus, createEntryCard } from "./EntryCard.js";
 import { getElement, Toast } from "./dom.js";
 
+interface EntryListPosition {
+  readonly scrollTop: number;
+  readonly anchorIds: readonly string[];
+  readonly anchorOffset: number;
+}
+
 export class AppController {
   private readonly form = getElement<HTMLFormElement>("#entry-form");
   private readonly nameInput = getElement<HTMLInputElement>("#entry-name");
@@ -453,6 +459,7 @@ export class AppController {
 
   private render(
     previousPositions?: ReadonlyMap<string, { left: number; top: number }>,
+    previousListPosition?: EntryListPosition,
   ): void {
     const allEntries = this.entries.all;
     this.renderTagChoices(allEntries);
@@ -491,7 +498,54 @@ export class AppController {
       ),
     );
     this.entryList.append(...cards);
+    if (previousListPosition)
+      this.restoreEntryListPosition(previousListPosition);
     if (previousPositions) this.animateCardPositions(previousPositions);
+  }
+
+  private captureEntryListPosition(): EntryListPosition {
+    const listBounds = this.entryList.getBoundingClientRect();
+    const cards = Array.from(
+      this.entryList.querySelectorAll<HTMLElement>(".entry-card"),
+    );
+    const visibleStart = cards.findIndex(
+      (card) => card.getBoundingClientRect().bottom > listBounds.top,
+    );
+    const anchorCards = visibleStart < 0 ? [] : cards.slice(visibleStart);
+    const firstAnchor = anchorCards[0];
+
+    return {
+      scrollTop: this.entryList.scrollTop,
+      anchorIds: anchorCards
+        .map((card) => card.dataset.entryId)
+        .filter((id): id is string => Boolean(id)),
+      anchorOffset: firstAnchor
+        ? firstAnchor.getBoundingClientRect().top - listBounds.top
+        : 0,
+    };
+  }
+
+  private restoreEntryListPosition(position: EntryListPosition): void {
+    const listBounds = this.entryList.getBoundingClientRect();
+    const anchor = position.anchorIds
+      .map((id) =>
+        this.entryList.querySelector<HTMLElement>(
+          `.entry-card[data-entry-id="${CSS.escape(id)}"]`,
+        ),
+      )
+      .find((card): card is HTMLElement => card !== null);
+
+    if (anchor) {
+      const currentOffset = anchor.getBoundingClientRect().top - listBounds.top;
+      this.entryList.scrollTop += currentOffset - position.anchorOffset;
+      return;
+    }
+
+    const maxScroll = this.entryList.scrollHeight - this.entryList.clientHeight;
+    this.entryList.scrollTop = Math.min(
+      position.scrollTop,
+      Math.max(0, maxScroll),
+    );
   }
 
   private renderTagChoices(entries: readonly Entry[]): void {
@@ -611,6 +665,7 @@ export class AppController {
 
   private async saveForm(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    const previousListPosition = this.captureEntryListPosition();
     try {
       const tags = await this.tags.register(this.getEnteredTags());
       if (this.editingId)
@@ -629,7 +684,7 @@ export class AppController {
 
       const wasEditing = this.editingId !== null;
       this.closeForm();
-      this.render();
+      this.render(undefined, previousListPosition);
       this.toast.show(wasEditing ? "Changes saved." : "Item added.");
     } catch (error) {
       this.toast.show(
@@ -640,10 +695,11 @@ export class AppController {
 
   private async createTag(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    const previousListPosition = this.captureEntryListPosition();
     try {
       await this.tags.create(this.tagNameInput.value);
       this.tagCreateForm.reset();
-      this.render();
+      this.render(undefined, previousListPosition);
       this.tagNameInput.focus();
       this.toast.show("Tag created. You can assign it to an item now.");
     } catch (error) {
@@ -668,9 +724,10 @@ export class AppController {
 
   private async deleteEntry(entry: Entry): Promise<void> {
     if (!window.confirm(`Delete “${entry.name}”?`)) return;
+    const previousListPosition = this.captureEntryListPosition();
     try {
       await this.entries.remove(entry.id);
-      this.render();
+      this.render(undefined, previousListPosition);
       this.toast.show("Item deleted.");
     } catch {
       this.toast.show("Could not delete this item.");
@@ -685,13 +742,14 @@ export class AppController {
     )
       return;
 
+    const previousListPosition = this.captureEntryListPosition();
     try {
       await this.entries.removeTag(tag);
       await this.tags.remove(tag);
       for (const selectedTag of this.selectedTags) {
         if (sameTag(selectedTag, tag)) this.selectedTags.delete(selectedTag);
       }
-      this.render();
+      this.render(undefined, previousListPosition);
       this.toast.show(`Tag “${tag}” deleted.`);
     } catch {
       this.toast.show("Could not delete this tag.");
@@ -705,8 +763,9 @@ export class AppController {
   ): Promise<void> {
     try {
       const previousPositions = this.captureCardPositions();
+      const previousListPosition = this.captureEntryListPosition();
       await this.entries.moveRelative(entryId, targetId, placement);
-      this.render(previousPositions);
+      this.render(previousPositions, previousListPosition);
     } catch {
       this.toast.show("Could not change the item order.");
     }
@@ -886,6 +945,7 @@ export class AppController {
     input.value = "";
     if (!file) return;
 
+    const previousListPosition = this.captureEntryListPosition();
     try {
       const backup = this.backups.parse(await file.text());
       await this.tags.register([
@@ -893,7 +953,7 @@ export class AppController {
         ...backup.entries.flatMap((entry) => entry.tags ?? []),
       ]);
       const count = await this.entries.import(backup.entries);
-      this.render();
+      this.render(undefined, previousListPosition);
       this.toast.show(`${count} ${count === 1 ? "item" : "items"} restored.`);
     } catch (error) {
       this.toast.show(
