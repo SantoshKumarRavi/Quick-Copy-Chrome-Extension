@@ -37,6 +37,11 @@ export class TagService {
     return tag;
   }
 
+  async remove(name: string): Promise<void> {
+    const next = this.tags.filter((tag) => !sameTag(tag, name));
+    if (next.length !== this.tags.length) await this.replace(next);
+  }
+
   /** Register free-typed tags and return their canonical saved names. */
   async register(names: readonly string[]): Promise<string[]> {
     const requested = names

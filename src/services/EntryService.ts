@@ -56,6 +56,27 @@ export class EntryService {
     await this.replace(this.entries.filter((entry) => entry.id !== id));
   }
 
+  async removeTag(tag: string): Promise<void> {
+    const normalizedTag = tag.toLocaleLowerCase();
+    const next = this.entries.map((entry) => {
+      const tags = entry.tags ?? [];
+      if (
+        !tags.some((entryTag) => entryTag.toLocaleLowerCase() === normalizedTag)
+      )
+        return entry;
+
+      return {
+        ...entry,
+        tags: tags.filter(
+          (entryTag) => entryTag.toLocaleLowerCase() !== normalizedTag,
+        ),
+        updatedAt: Date.now(),
+      };
+    });
+    if (next.some((entry, index) => entry !== this.entries[index]))
+      await this.replace(next);
+  }
+
   /** Reposition an entry immediately before or after another saved entry. */
   async moveRelative(
     id: string,

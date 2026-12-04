@@ -236,27 +236,53 @@ body {
 .tag-filter-row {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   margin-top: 9px;
 }
-.tag-filter-row label {
-  flex: 0 0 auto;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
+.tag-filter-icon {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--icon-muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.tag-filter-row select {
-  min-width: 0;
+.tag-filter-list {
   flex: 1;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 7px 9px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: 11px;
+  min-width: 0;
+  max-height: 68px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  overflow: auto;
 }
-.tag-filter-row select:focus-visible {
+.tag-filter-chip {
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 9px;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tag-filter-chip:hover {
+  border-color: var(--accent-border);
+  color: var(--green);
+}
+.tag-filter-chip[aria-pressed="true"] {
+  border-color: var(--accent-border);
+  background: var(--mint);
+  color: var(--green);
+  font-weight: 650;
+}
+.tag-filter-chip:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
@@ -302,37 +328,30 @@ body {
 }
 .voice-indicator {
   display: none;
-  align-items: center;
-  color: currentColor;
-  font-size: 10px;
-  font-weight: 650;
-  white-space: nowrap;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: var(--green);
 }
 .voice-button[data-state="preparing"] .voice-indicator,
 .voice-button[data-state="listening"] .voice-indicator,
 .voice-button[data-state="stopping"] .voice-indicator {
-  display: inline-flex;
+  display: inline-block;
 }
-.voice-indicator::before {
-  width: 7px;
-  height: 7px;
-  margin-right: 5px;
-  border-radius: 50%;
-  background: var(--green);
-  content: "";
-}
-.voice-button[data-state="preparing"] .voice-indicator::before {
+.voice-button[data-state="preparing"] .voice-indicator {
   width: 9px;
   height: 9px;
   border: 1.5px solid currentColor;
   border-top-color: transparent;
+  border-radius: 50%;
   background: transparent;
   animation: voice-spinner 0.8s linear infinite;
 }
-.voice-button[data-state="listening"] .voice-indicator::before {
+.voice-button[data-state="listening"] .voice-indicator {
   animation: voice-pulse 1.1s ease-out infinite;
 }
-.voice-button[data-state="stopping"] .voice-indicator::before {
+.voice-button[data-state="stopping"] .voice-indicator {
   background: var(--muted);
 }
 .voice-button:disabled {
@@ -366,8 +385,8 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .voice-button[data-state="preparing"] .voice-indicator::before,
-  .voice-button[data-state="listening"] .voice-indicator::before,
+  .voice-button[data-state="preparing"] .voice-indicator,
+  .voice-button[data-state="listening"] .voice-indicator,
   .voice-button[data-state="listening"] svg {
     animation-duration: 2s;
   }
@@ -754,7 +773,8 @@ body {
   margin: 11px 0 5px;
 }
 .entry-form input,
-.entry-form textarea {
+.entry-form textarea,
+.entry-form select {
   width: 100%;
   border: 1px solid var(--field-border);
   border-radius: 8px;
@@ -766,7 +786,8 @@ body {
   resize: vertical;
 }
 .entry-form input:focus,
-.entry-form textarea:focus {
+.entry-form textarea:focus,
+.entry-form select:focus {
   border-color: var(--focus);
   box-shadow: 0 0 0 3px #18734d14;
 }
@@ -812,11 +833,34 @@ body {
   font-weight: 650;
 }
 .tag-catalog {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  gap: 5px;
   max-height: 26vh;
   overflow-y: auto;
+}
+.tag-catalog-item {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tag-delete-button {
+  width: 25px;
+  height: 25px;
+  flex: 0 0 25px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.tag-delete-button:hover {
+  background: var(--surface-hover);
+  color: var(--danger, #c43f4b);
 }
 .tag-catalog-empty {
   color: var(--muted);

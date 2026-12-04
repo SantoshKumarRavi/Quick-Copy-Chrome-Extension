@@ -46,10 +46,10 @@
               id="manage-tags"
               class="top-menu-item"
               type="button"
-              aria-label="Create or view tags"
+              aria-label="Manage tags"
               role="menuitem"
             >
-              ＋ Create tag
+              ◈ Manage tags
             </button>
             <button
               id="add-toggle"
@@ -96,17 +96,12 @@
           placeholder="Type or paste your reusable text"
           required
         ></textarea>
-        <label for="entry-tags">Tags</label>
-        <input
-          id="entry-tags"
-          name="tags"
-          list="tag-suggestions"
-          placeholder="e.g. Personal, Work"
-          autocomplete="off"
-        />
-        <datalist id="tag-suggestions"></datalist>
+        <label for="entry-tag">Tag</label>
+        <select id="entry-tag" name="tag" class="entry-tag-select">
+          <option value="">No tag</option>
+        </select>
         <p class="form-help">
-          Separate tags with commas. Type a new name to create one.
+          Choose a saved tag, or create one from the top menu.
         </p>
         <div class="form-actions">
           <button id="save-entry" class="button button-primary" type="submit">
@@ -152,10 +147,15 @@
         ></span>
       </div>
       <div class="tag-filter-row">
-        <label for="tag-filter">Filter by tag</label>
-        <select id="tag-filter" aria-label="Filter items by tag">
-          <option value="">All tags</option>
-        </select>
+        <svg class="tag-filter-icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M4 5h16l-6.2 7.1v5.2l-3.6 1.8v-7L4 5Z"></path>
+        </svg>
+        <div
+          id="tag-filter-list"
+          class="tag-filter-list"
+          role="group"
+          aria-label="Filter items by one or more tags"
+        ></div>
       </div>
       <div class="list-meta">
         <span id="entry-count">0 items</span
@@ -221,8 +221,8 @@
       <div id="tag-panel" class="backup-panel tag-panel" hidden>
         <div class="backup-head">
           <div>
-            <h2>Create a tag</h2>
-            <p>Create tags here, then assign them to any saved item.</p>
+            <h2>Manage tags</h2>
+            <p>Create tags here, then assign one to any saved item.</p>
           </div>
           <button
             id="close-tags"

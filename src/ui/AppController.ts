@@ -13,11 +13,9 @@ export class AppController {
   private readonly form = getElement<HTMLFormElement>("#entry-form");
   private readonly nameInput = getElement<HTMLInputElement>("#entry-name");
   private readonly valueInput = getElement<HTMLTextAreaElement>("#entry-value");
-  private readonly tagInput = getElement<HTMLInputElement>("#entry-tags");
-  private readonly tagSuggestions =
-    getElement<HTMLDataListElement>("#tag-suggestions");
+  private readonly tagSelect = getElement<HTMLSelectElement>("#entry-tag");
   private readonly searchInput = getElement<HTMLInputElement>("#search");
-  private readonly tagFilter = getElement<HTMLSelectElement>("#tag-filter");
+  private readonly tagFilterList = getElement<HTMLElement>("#tag-filter-list");
   private readonly tagPanel = getElement<HTMLElement>("#tag-panel");
   private readonly tagCreateForm =
     getElement<HTMLFormElement>("#tag-create-form");
@@ -45,7 +43,7 @@ export class AppController {
   private readonly theme: ThemeService;
   private editingId: string | null = null;
   private voiceBaseQuery = "";
-  private selectedTag = "";
+  private readonly selectedTags = new Set<string>();
   private draggedEntryId: string | null = null;
   private dragPointerY: number | null = null;
   private autoScrollFrame: number | null = null;
@@ -134,10 +132,6 @@ export class AppController {
     );
     this.form.addEventListener("submit", (event) => void this.saveForm(event));
     this.searchInput.addEventListener("input", () => this.render());
-    this.tagFilter.addEventListener("change", () => {
-      this.selectedTag = this.tagFilter.value;
-      this.render();
-    });
     getElement<HTMLButtonElement>("#manage-tags").addEventListener(
       "click",
       () => {
@@ -306,16 +300,15 @@ export class AppController {
     state: "idle" | "preparing" | "listening" | "stopping",
   ): void {
     const labels = {
-      idle: { label: "Search by voice", indicator: "" },
-      preparing: { label: "Starting voice search", indicator: "Starting…" },
-      listening: { label: "Stop voice search", indicator: "Listening" },
-      stopping: { label: "Stopping voice search", indicator: "Stopping…" },
+      idle: "Search by voice",
+      preparing: "Starting voice search",
+      listening: "Stop voice search",
+      stopping: "Stopping voice search",
     } as const;
-    const current = labels[state];
     this.voiceButton.dataset.state = state;
-    this.voiceButton.setAttribute("aria-label", current.label);
-    this.voiceButton.title = current.label;
-    this.voiceIndicator.textContent = current.indicator;
+    this.voiceButton.setAttribute("aria-label", labels[state]);
+    this.voiceButton.title = labels[state];
+    this.voiceIndicator.textContent = "";
   }
 
   private render(
@@ -326,7 +319,7 @@ export class AppController {
     const matchingEntries = this.search.filter(
       allEntries,
       this.searchInput.value,
-      this.selectedTag,
+      [...this.selectedTags],
     );
     this.countLabel.textContent = `${allEntries.length} ${allEntries.length === 1 ? "item" : "items"}`;
     this.entryList.replaceChildren();
@@ -375,34 +368,52 @@ export class AppController {
     const tags = [...uniqueTags.values()].sort((first, second) =>
       first.localeCompare(second),
     );
-    if (
-      this.selectedTag &&
-      !tags.some(
-        (tag) =>
-          tag.toLocaleLowerCase() === this.selectedTag.toLocaleLowerCase(),
-      )
-    ) {
-      this.selectedTag = "";
+    for (const selectedTag of this.selectedTags) {
+      if (!tags.some((tag) => sameTag(tag, selectedTag)))
+        this.selectedTags.delete(selectedTag);
     }
 
-    const allTagsOption = document.createElement("option");
-    allTagsOption.value = "";
-    allTagsOption.textContent = "All tags";
-    this.tagFilter.replaceChildren(
-      allTagsOption,
+    const allTagsButton = document.createElement("button");
+    allTagsButton.type = "button";
+    allTagsButton.className = "tag-filter-chip";
+    allTagsButton.textContent = "All";
+    allTagsButton.setAttribute(
+      "aria-pressed",
+      String(this.selectedTags.size === 0),
+    );
+    allTagsButton.addEventListener("click", () => {
+      this.selectedTags.clear();
+      this.render();
+    });
+    this.tagFilterList.replaceChildren(
+      allTagsButton,
+      ...tags.map((tag) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "tag-filter-chip";
+        button.textContent = tag;
+        const selected = [...this.selectedTags].some((current) =>
+          sameTag(current, tag),
+        );
+        button.setAttribute("aria-pressed", String(selected));
+        button.addEventListener("click", () => {
+          if (selected) this.selectedTags.delete(tag);
+          else this.selectedTags.add(tag);
+          this.render();
+        });
+        return button;
+      }),
+    );
+
+    const noTagOption = document.createElement("option");
+    noTagOption.value = "";
+    noTagOption.textContent = "No tag";
+    this.tagSelect.replaceChildren(
+      noTagOption,
       ...tags.map((tag) => {
         const option = document.createElement("option");
         option.value = tag;
         option.textContent = tag;
-        return option;
-      }),
-    );
-    this.tagFilter.value = this.selectedTag;
-
-    this.tagSuggestions.replaceChildren(
-      ...tags.map((tag) => {
-        const option = document.createElement("option");
-        option.value = tag;
         return option;
       }),
     );
@@ -417,10 +428,20 @@ export class AppController {
     }
     this.tagCatalog.append(
       ...tags.map((tag) => {
+        const row = document.createElement("div");
+        row.className = "tag-catalog-item";
         const badge = document.createElement("span");
         badge.className = "entry-tag";
         badge.textContent = tag;
-        return badge;
+        const remove = document.createElement("button");
+        remove.className = "tag-delete-button";
+        remove.type = "button";
+        remove.textContent = "×";
+        remove.title = `Delete ${tag}`;
+        remove.setAttribute("aria-label", `Delete tag ${tag}`);
+        remove.addEventListener("click", () => void this.deleteTag(tag));
+        row.append(badge, remove);
+        return row;
       }),
     );
   }
@@ -435,7 +456,7 @@ export class AppController {
       : "Save item";
     this.nameInput.value = entry?.name ?? "";
     this.valueInput.value = entry?.value ?? "";
-    this.tagInput.value = entry?.tags?.join(", ") ?? "";
+    this.tagSelect.value = entry?.tags?.[0] ?? "";
     this.form.hidden = false;
     this.backupPanel.hidden = true;
     this.tagPanel.hidden = true;
@@ -493,10 +514,7 @@ export class AppController {
   }
 
   private getEnteredTags(): string[] {
-    return this.tagInput.value
-      .split(",")
-      .map((tag) => tag.trim())
-      .filter(Boolean);
+    return this.tagSelect.value ? [this.tagSelect.value] : [];
   }
 
   private async copyEntry(entry: Entry): Promise<void> {
@@ -516,6 +534,27 @@ export class AppController {
       this.toast.show("Item deleted.");
     } catch {
       this.toast.show("Could not delete this item.");
+    }
+  }
+
+  private async deleteTag(tag: string): Promise<void> {
+    if (
+      !window.confirm(
+        `Delete the “${tag}” tag? It will be removed from every item that uses it.`,
+      )
+    )
+      return;
+
+    try {
+      await this.entries.removeTag(tag);
+      await this.tags.remove(tag);
+      for (const selectedTag of this.selectedTags) {
+        if (sameTag(selectedTag, tag)) this.selectedTags.delete(selectedTag);
+      }
+      this.render();
+      this.toast.show(`Tag “${tag}” deleted.`);
+    } catch {
+      this.toast.show("Could not delete this tag.");
     }
   }
 
@@ -732,7 +771,12 @@ export class AppController {
       this.closeTopActionsMenu();
       closeActionMenus(this.entryList);
       this.backupPanel.hidden = true;
+      this.tagPanel.hidden = true;
       if (!this.form.hidden) this.closeForm();
     }
   }
+}
+
+function sameTag(first: string, second: string): boolean {
+  return first.toLocaleLowerCase() === second.toLocaleLowerCase();
 }
