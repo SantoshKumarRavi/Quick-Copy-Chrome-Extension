@@ -547,11 +547,9 @@ body {
 }
 .value-tooltip {
   display: none;
-  position: absolute;
+  position: fixed;
   left: 12px;
-  right: 12px;
-  top: calc(100% - 5px);
-  z-index: 10;
+  z-index: 1000;
   max-height: 60vh;
   overflow: auto;
   padding: 12px 13px;
@@ -564,8 +562,9 @@ body {
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  pointer-events: none;
 }
-.entry-card.show-value-tooltip .value-tooltip {
+.value-tooltip.is-visible {
   display: block;
 }
 .entry-controls {
@@ -715,8 +714,8 @@ body {
 }
 .entry-form,
 .overlay-panel {
-  position: absolute;
-  z-index: 30;
+  position: fixed;
+  z-index: 50;
   left: 10px;
   right: 10px;
   top: 10px;

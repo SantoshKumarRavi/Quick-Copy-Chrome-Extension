@@ -7,6 +7,18 @@ export interface EntryCardActions {
 }
 
 let tooltipSequence = 0;
+let activeTooltip: HTMLElement | null = null;
+let activeTooltipCard: HTMLElement | null = null;
+
+export function hideVisibleValueTooltip(): void {
+  activeTooltipCard?.classList.remove("show-value-tooltip");
+  activeTooltipCard
+    ?.querySelector(".entry-preview")
+    ?.removeAttribute("aria-describedby");
+  activeTooltip?.remove();
+  activeTooltip = null;
+  activeTooltipCard = null;
+}
 
 export function createEntryCard(
   entry: Entry,
@@ -38,12 +50,23 @@ export function createEntryCard(
   tooltip.textContent = entry.value;
   const showTooltipIfClipped = (): void => {
     if (!isPreviewClipped(preview)) return;
+    hideVisibleValueTooltip();
     preview.setAttribute("aria-describedby", tooltip.id);
     card.classList.add("show-value-tooltip");
+    tooltip.classList.add("is-visible");
+    activeTooltip = tooltip;
+    activeTooltipCard = card;
+    document.body.append(tooltip);
+    positionTooltip(tooltip, preview, card);
   };
   const hideTooltip = (): void => {
     card.classList.remove("show-value-tooltip");
     preview.removeAttribute("aria-describedby");
+    tooltip.remove();
+    if (activeTooltip === tooltip) {
+      activeTooltip = null;
+      activeTooltipCard = null;
+    }
   };
   preview.addEventListener("pointerenter", showTooltipIfClipped);
   preview.addEventListener("focus", showTooltipIfClipped);
@@ -112,10 +135,47 @@ export function createEntryCard(
 
   menuWrap.append(menuToggle, menu);
   controls.append(copy, menuWrap);
-  card.append(heading, preview, tooltip);
+  card.append(heading, preview);
   if (tagList.childElementCount > 0) card.append(tagList);
   card.append(controls);
   return card;
+}
+
+function positionTooltip(
+  tooltip: HTMLElement,
+  preview: HTMLElement,
+  card: HTMLElement,
+): void {
+  const cardBounds = card.getBoundingClientRect();
+  const previewBounds = preview.getBoundingClientRect();
+  const width = Math.min(
+    Math.max(1, cardBounds.width - 24),
+    Math.max(1, window.innerWidth - 24),
+  );
+  const left = Math.min(
+    Math.max(12, cardBounds.left + 12),
+    window.innerWidth - width - 12,
+  );
+  const maxHeight = Math.max(
+    80,
+    Math.min(window.innerHeight * 0.6, window.innerHeight - 24),
+  );
+  tooltip.style.width = `${width}px`;
+  tooltip.style.left = `${left}px`;
+  tooltip.style.right = "auto";
+  tooltip.style.maxHeight = `${maxHeight}px`;
+
+  const tooltipHeight = tooltip.getBoundingClientRect().height;
+  const belowSpace = window.innerHeight - previewBounds.bottom - 12;
+  const aboveSpace = previewBounds.top - 12;
+  const placeBelow = belowSpace >= tooltipHeight || belowSpace >= aboveSpace;
+  const top = placeBelow
+    ? Math.min(
+        previewBounds.bottom + 5,
+        window.innerHeight - tooltipHeight - 12,
+      )
+    : Math.max(12, previewBounds.top - tooltipHeight - 5);
+  tooltip.style.top = `${top}px`;
 }
 
 /** A preview only needs its full-value tooltip when CSS has clipped some text. */

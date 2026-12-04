@@ -6,7 +6,11 @@ import { SearchService } from "../services/SearchService.js";
 import { TagService } from "../services/TagService.js";
 import { ThemeService, type Theme } from "../services/ThemeService.js";
 import { VoiceSearchService } from "../services/VoiceSearchService.js";
-import { closeActionMenus, createEntryCard } from "./EntryCard.js";
+import {
+  closeActionMenus,
+  createEntryCard,
+  hideVisibleValueTooltip,
+} from "./EntryCard.js";
 import { getElement, Toast } from "./dom.js";
 
 interface EntryListPosition {
@@ -349,6 +353,9 @@ export class AppController {
       void this.moveEntry(draggedEntryId, entryId, placement);
     });
     this.entryList.addEventListener("dragend", () => this.clearDragState());
+    this.entryList.addEventListener("scroll", hideVisibleValueTooltip, {
+      passive: true,
+    });
     this.entryList.addEventListener("dragleave", (event) => {
       if (
         event.relatedTarget instanceof Node &&
@@ -469,6 +476,7 @@ export class AppController {
       [...this.selectedTags],
     );
     this.countLabel.textContent = `${allEntries.length} ${allEntries.length === 1 ? "item" : "items"}`;
+    hideVisibleValueTooltip();
     this.entryList.replaceChildren();
 
     const hasResults = matchingEntries.length > 0;
