@@ -26,6 +26,10 @@ export class AppController {
   private readonly tagSelect = getElement<HTMLSelectElement>("#entry-tag");
   private readonly searchInput = getElement<HTMLInputElement>("#search");
   private readonly tagFilterList = getElement<HTMLElement>("#tag-filter-list");
+  private readonly tagFilterPanel =
+    getElement<HTMLElement>("#tag-filter-panel");
+  private readonly tagFilterPicker =
+    getElement<HTMLElement>("#tag-filter-picker");
   private readonly tagPanel = getElement<HTMLElement>("#tag-panel");
   private readonly tagCreateForm =
     getElement<HTMLFormElement>("#tag-create-form");
@@ -204,10 +208,17 @@ export class AppController {
       () => {
         this.closeTopActionsMenu();
         this.closeVoiceNotes();
+        this.tagFilterPanel.hidden = true;
         this.tagPanel.hidden = !this.tagPanel.hidden;
         if (this.tagPanel.hidden) return;
         this.form.hidden = true;
         this.tagNameInput.focus();
+      },
+    );
+    getElement<HTMLButtonElement>("#close-tag-filter").addEventListener(
+      "click",
+      () => {
+        this.tagFilterPanel.hidden = true;
       },
     );
     getElement<HTMLButtonElement>("#voice-notes-open").addEventListener(
@@ -216,6 +227,7 @@ export class AppController {
         this.closeTopActionsMenu();
         if (this.voiceNotesPanel.hidden) {
           this.voiceSearch.stop();
+          this.tagFilterPanel.hidden = true;
           this.voiceNotesPanel.hidden = false;
           this.form.hidden = true;
           this.tagPanel.hidden = true;
@@ -261,6 +273,19 @@ export class AppController {
       "submit",
       (event) => void this.createTag(event),
     );
+    this.tagFilterList.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest("[data-open-tag-picker]")) {
+        this.tagPanel.hidden = true;
+        this.form.hidden = true;
+        this.closeVoiceNotes();
+        this.tagFilterPanel.hidden = false;
+        this.tagFilterPicker
+          .querySelector<HTMLButtonElement>("[data-clear-tag-filters]")
+          ?.focus();
+      }
+    });
     this.searchInput.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       this.searchInput.value = "";
@@ -587,25 +612,29 @@ export class AppController {
       this.selectedTags.clear();
       this.render();
     });
+
+    const visibleTags = tags.slice(0, 2);
+    const remainingTagCount = tags.length - visibleTags.length;
     this.tagFilterList.replaceChildren(
       allTagsButton,
-      ...tags.map((tag) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "tag-filter-chip";
-        button.textContent = tag;
-        const selected = [...this.selectedTags].some((current) =>
-          sameTag(current, tag),
-        );
-        button.setAttribute("aria-pressed", String(selected));
-        button.addEventListener("click", () => {
-          if (selected) this.selectedTags.delete(tag);
-          else this.selectedTags.add(tag);
-          this.render();
-        });
-        return button;
-      }),
+      ...visibleTags.map((tag) => this.createTopTagFilterChip(tag)),
+      ...(remainingTagCount > 0
+        ? [this.createMoreTagsButton(remainingTagCount)]
+        : []),
     );
+
+    if (tags.length === 0) {
+      const allFiltersButton = this.createPickerClearButton();
+      const emptyMessage = document.createElement("p");
+      emptyMessage.className = "tag-filter-empty";
+      emptyMessage.textContent = "No tags yet.";
+      this.tagFilterPicker.replaceChildren(allFiltersButton, emptyMessage);
+    } else {
+      this.tagFilterPicker.replaceChildren(
+        this.createPickerClearButton(),
+        ...tags.map((tag) => this.createPickerTagFilterChip(tag)),
+      );
+    }
 
     const noTagOption = document.createElement("option");
     noTagOption.value = "";
@@ -648,6 +677,90 @@ export class AppController {
     );
   }
 
+  private createTopTagFilterChip(tag: string): HTMLButtonElement {
+    const button = document.createElement("button");
+    const isSelected = [...this.selectedTags].some((selectedTag) =>
+      sameTag(selectedTag, tag),
+    );
+    button.type = "button";
+    button.className = "tag-filter-chip";
+    button.textContent = tag;
+    button.title = tag;
+    button.setAttribute("aria-pressed", String(isSelected));
+    button.addEventListener("click", () => {
+      this.toggleTagFilter(tag);
+      this.render();
+    });
+    return button;
+  }
+
+  private createMoreTagsButton(remainingCount: number): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "tag-filter-chip tag-filter-more";
+    button.textContent = `+${remainingCount}`;
+    button.setAttribute(
+      "aria-label",
+      `Choose from ${remainingCount} more tags`,
+    );
+    button.dataset.openTagPicker = "true";
+    return button;
+  }
+
+  private createPickerClearButton(): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "tag-picker-chip";
+    button.textContent = "All tags";
+    button.setAttribute("aria-pressed", String(this.selectedTags.size === 0));
+    button.dataset.clearTagFilters = "true";
+    button.addEventListener("click", () => {
+      this.selectedTags.clear();
+      const scrollTop = this.tagFilterPicker.scrollTop;
+      this.render();
+      this.tagFilterPicker.scrollTop = scrollTop;
+      this.tagFilterPicker
+        .querySelector<HTMLButtonElement>("[data-clear-tag-filters]")
+        ?.focus();
+    });
+    return button;
+  }
+
+  private createPickerTagFilterChip(tag: string): HTMLButtonElement {
+    const button = document.createElement("button");
+    const isSelected = [...this.selectedTags].some((selectedTag) =>
+      sameTag(selectedTag, tag),
+    );
+    button.type = "button";
+    button.className = "tag-picker-chip";
+    button.textContent = `${isSelected ? "✓ " : ""}${tag}`;
+    button.title = tag;
+    button.dataset.tagName = tag;
+    button.setAttribute("aria-pressed", String(isSelected));
+    button.addEventListener("click", () => {
+      const scrollTop = this.tagFilterPicker.scrollTop;
+      this.toggleTagFilter(tag);
+      this.render();
+      this.tagFilterPicker.scrollTop = scrollTop;
+      Array.from(
+        this.tagFilterPicker.querySelectorAll<HTMLButtonElement>(
+          "[data-tag-name]",
+        ),
+      )
+        .find((option) => option.dataset.tagName === tag)
+        ?.focus();
+    });
+    return button;
+  }
+
+  private toggleTagFilter(tag: string): void {
+    const selectedTag = [...this.selectedTags].find((current) =>
+      sameTag(current, tag),
+    );
+    if (selectedTag) this.selectedTags.delete(selectedTag);
+    else this.selectedTags.add(tag);
+  }
+
   private openForm(entry?: Entry): void {
     this.editingId = entry?.id ?? null;
     getElement<HTMLElement>("#form-title").textContent = entry
@@ -660,6 +773,7 @@ export class AppController {
     this.valueInput.value = entry?.value ?? "";
     this.tagSelect.value = entry?.tags?.[0] ?? "";
     this.closeVoiceNotes();
+    this.tagFilterPanel.hidden = true;
     this.form.hidden = false;
     this.tagPanel.hidden = true;
     this.nameInput.focus();
@@ -986,6 +1100,7 @@ export class AppController {
       this.closeTopActionsMenu();
       closeActionMenus(this.entryList);
       this.tagPanel.hidden = true;
+      this.tagFilterPanel.hidden = true;
       if (!this.voiceNotesPanel.hidden) this.closeVoiceNotes();
       if (!this.form.hidden) this.closeForm();
     }

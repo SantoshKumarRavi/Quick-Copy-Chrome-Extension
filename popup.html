@@ -9,7 +9,12 @@
   <body>
     <main class="app">
       <header class="topbar">
-        <div class="brand-mark" aria-hidden="true">Q</div>
+        <img
+          class="brand-mark"
+          src="icons/icon48.png"
+          alt=""
+          aria-hidden="true"
+        />
         <div class="brand-copy">
           <h1>Quick Copy</h1>
           <p>Your details, ready when you are</p>
@@ -188,6 +193,33 @@
           aria-label="Filter items by one or more tags"
         ></div>
       </div>
+      <section
+        id="tag-filter-panel"
+        class="overlay-panel tag-filter-panel"
+        aria-labelledby="tag-filter-title"
+        hidden
+      >
+        <div class="backup-head">
+          <div>
+            <h2 id="tag-filter-title">Filter by tags</h2>
+            <p>Select any number of tags to filter your items.</p>
+          </div>
+          <button
+            id="close-tag-filter"
+            class="icon-button close-button"
+            type="button"
+            aria-label="Close tag filters"
+          >
+            ×
+          </button>
+        </div>
+        <div
+          id="tag-filter-picker"
+          class="tag-filter-picker"
+          role="group"
+          aria-label="Choose tags to filter items"
+        ></div>
+      </section>
       <div class="list-meta">
         <span id="entry-count">0 items</span>
       </div>

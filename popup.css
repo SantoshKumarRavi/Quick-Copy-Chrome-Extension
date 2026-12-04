@@ -84,14 +84,8 @@ body {
 .brand-mark {
   height: 37px;
   width: 37px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--green-action);
-  color: #fff;
-  font-size: 18px;
-  font-weight: 800;
-  box-shadow: 0 3px 8px #18734d30;
+  flex: 0 0 37px;
+  object-fit: contain;
 }
 .brand-copy {
   flex: 1;
@@ -256,14 +250,15 @@ body {
 .tag-filter-list {
   flex: 1;
   min-width: 0;
-  max-height: 68px;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 5px;
-  overflow: auto;
+  overflow: hidden;
 }
 .tag-filter-chip {
-  max-width: 100%;
+  min-width: 0;
+  max-width: 44%;
+  flex: 0 1 auto;
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 4px 9px;
@@ -275,6 +270,12 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
+}
+.tag-filter-more {
+  flex: 0 0 auto;
+  border-style: dashed;
+  color: var(--green);
+  font-weight: 650;
 }
 .tag-filter-chip:hover {
   border-color: var(--accent-border);
@@ -289,6 +290,54 @@ body {
 .tag-filter-chip:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
+}
+.tag-filter-panel {
+  top: 10px;
+  bottom: auto;
+}
+.tag-filter-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  max-height: min(65vh, 520px);
+  overflow-y: auto;
+  padding: 1px 2px 3px 1px;
+}
+.tag-picker-chip {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 10px;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tag-picker-chip:hover {
+  border-color: var(--accent-border);
+  color: var(--green);
+}
+.tag-picker-chip[aria-pressed="true"] {
+  border-color: var(--accent-border);
+  background: var(--mint);
+  color: var(--green);
+  font-weight: 650;
+}
+.tag-picker-chip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.tag-filter-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
 }
 .voice-button {
   width: auto;
