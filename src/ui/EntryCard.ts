@@ -9,8 +9,16 @@ export interface EntryCardActions {
 let tooltipSequence = 0;
 let activeTooltip: HTMLElement | null = null;
 let activeTooltipCard: HTMLElement | null = null;
+let activeTooltipHideTimer: number | undefined;
+
+function clearTooltipHideTimer(): void {
+  if (activeTooltipHideTimer === undefined) return;
+  window.clearTimeout(activeTooltipHideTimer);
+  activeTooltipHideTimer = undefined;
+}
 
 export function hideVisibleValueTooltip(): void {
+  clearTooltipHideTimer();
   activeTooltipCard?.classList.remove("show-value-tooltip");
   activeTooltipCard
     ?.querySelector(".entry-preview")
@@ -47,6 +55,7 @@ export function createEntryCard(
   tooltip.className = "value-tooltip";
   tooltip.id = `entry-tooltip-${++tooltipSequence}`;
   tooltip.setAttribute("role", "tooltip");
+  tooltip.draggable = false;
   tooltip.textContent = entry.value;
   const showTooltipIfClipped = (): void => {
     if (!isPreviewClipped(preview)) return;
@@ -60,6 +69,7 @@ export function createEntryCard(
     positionTooltip(tooltip, preview, card);
   };
   const hideTooltip = (): void => {
+    clearTooltipHideTimer();
     card.classList.remove("show-value-tooltip");
     preview.removeAttribute("aria-describedby");
     tooltip.remove();
@@ -68,9 +78,15 @@ export function createEntryCard(
       activeTooltipCard = null;
     }
   };
+  const scheduleHideTooltip = (): void => {
+    clearTooltipHideTimer();
+    activeTooltipHideTimer = window.setTimeout(hideTooltip, 180);
+  };
   preview.addEventListener("pointerenter", showTooltipIfClipped);
   preview.addEventListener("focus", showTooltipIfClipped);
-  card.addEventListener("pointerleave", hideTooltip);
+  card.addEventListener("pointerleave", scheduleHideTooltip);
+  tooltip.addEventListener("pointerenter", clearTooltipHideTimer);
+  tooltip.addEventListener("pointerleave", scheduleHideTooltip);
   card.addEventListener("focusout", (event) => {
     if (
       !(event.relatedTarget instanceof Node) ||

@@ -562,7 +562,8 @@ body {
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  pointer-events: none;
+  user-select: text;
+  cursor: text;
 }
 .value-tooltip.is-visible {
   display: block;
