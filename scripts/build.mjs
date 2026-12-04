@@ -1,4 +1,4 @@
-import { copyFile, mkdir, rm } from "node:fs/promises";
+import { copyFile, cp, mkdir, rm } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,5 +22,8 @@ await mkdir(outputDirectory, { recursive: true });
 for (const file of ["manifest.json", "popup.html", "popup.css"]) {
   await copyFile(resolve(projectRoot, file), resolve(outputDirectory, file));
 }
+await cp(resolve(projectRoot, "icons"), resolve(outputDirectory, "icons"), {
+  recursive: true,
+});
 
 console.log("Built the unpacked Chrome extension in dist/.");

@@ -5,9 +5,11 @@ interface OnDeviceSpeechAlternative {
 interface OnDeviceSpeechResult {
   readonly 0: OnDeviceSpeechAlternative;
   readonly length: number;
+  readonly isFinal: boolean;
 }
 
 interface OnDeviceSpeechResultEvent extends Event {
+  readonly resultIndex: number;
   readonly results: ArrayLike<OnDeviceSpeechResult>;
 }
 

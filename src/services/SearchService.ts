@@ -9,4 +9,8 @@ export class SearchService {
       `${name}\n${value}`.toLocaleLowerCase().includes(normalizedQuery),
     );
   }
+
+  appendVoiceTranscript(currentQuery: string, transcript: string): string {
+    return [currentQuery.trim(), transcript.trim()].filter(Boolean).join(" ");
+  }
 }

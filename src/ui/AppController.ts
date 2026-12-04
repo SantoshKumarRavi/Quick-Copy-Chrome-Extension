@@ -24,6 +24,7 @@ export class AppController {
   private readonly toast = new Toast(getElement<HTMLElement>("#toast"));
   private readonly voiceSearch: VoiceSearchService;
   private editingId: string | null = null;
+  private voiceBaseQuery = "";
 
   constructor(
     private readonly entries: EntryService,
@@ -33,7 +34,10 @@ export class AppController {
   ) {
     this.voiceSearch = new VoiceSearchService({
       onTranscript: (transcript) => {
-        this.searchInput.value = transcript;
+        this.searchInput.value = this.search.appendVoiceTranscript(
+          this.voiceBaseQuery,
+          transcript,
+        );
         this.render();
       },
       onStatus: (status) => {
@@ -88,6 +92,7 @@ export class AppController {
       if (this.voiceSearch.isListening) {
         this.voiceSearch.stop();
       } else {
+        this.voiceBaseQuery = this.searchInput.value;
         void this.voiceSearch.start().catch((error: unknown) => {
           this.toast.show(
             error instanceof Error
@@ -166,6 +171,7 @@ export class AppController {
           onCopy: (item) => void this.copyEntry(item),
           onEdit: (item) => this.openForm(item),
           onDelete: (item) => void this.deleteEntry(item),
+          onMoveToTop: (item) => void this.moveEntryToTop(item),
         },
         this.entryList,
       ),
@@ -233,6 +239,17 @@ export class AppController {
       this.toast.show("Item deleted.");
     } catch {
       this.toast.show("Could not delete this item.");
+    }
+  }
+
+  private async moveEntryToTop(entry: Entry): Promise<void> {
+    try {
+      await this.entries.moveToTop(entry.id);
+      this.searchInput.value = "";
+      this.render();
+      this.toast.show(`${entry.name} moved to the top.`);
+    } catch {
+      this.toast.show("Could not change the item order.");
     }
   }
 

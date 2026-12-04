@@ -1,14 +1,16 @@
 {
   "name": "quick-copy-chrome-extension",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "type": "module",
   "description": "A local-first Chrome side panel for reusable text snippets.",
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "format": "prettier --write \"**/*.{ts,js,html,css,json,md}\"",
-    "format:check": "prettier --check \"**/*.{ts,js,html,css,json,md}\""
+    "format": "prettier --write \"**/*.{ts,js,mjs,html,css,json,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,js,mjs,html,css,json,md}\"",
+    "test": "npm run build && node --test",
+    "test:browser:prepare": "npm run build && node tests/prepare-browser-harness.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.1.39",

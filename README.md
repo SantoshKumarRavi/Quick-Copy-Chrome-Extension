@@ -7,8 +7,8 @@ A local-first Chrome side panel for reusable text snippets. Save any name and va
 - Add, edit, delete, and search reusable entries.
 - Copy values with one click; multiline text is supported.
 - Hover over a preview to see the full value without opening it.
-- Use the three-dot menu for Edit and Delete.
-- Use voice search with on-device speech recognition.
+- Use the three-dot menu to edit, delete, or move frequently used items to the top. The order is saved locally.
+- Use continuous voice search; recognized words append to the current query until you stop listening.
 - Export and restore entries as JSON.
 - Store entries in the current Chrome profile. There is no app server or database.
 
@@ -23,6 +23,8 @@ src/
   app.ts         Application composition root
   service-worker.ts
 scripts/build.mjs
+scripts/generate-icons.py
+tests/
 ```
 
 The project uses strict TypeScript and native browser APIs. Repository and service boundaries keep storage, searching, clipboard access, backups, and voice recognition independently replaceable without adding a backend.
@@ -32,12 +34,14 @@ The project uses strict TypeScript and native browser APIs. Repository and servi
 ```sh
 npm install
 npm run typecheck
-npm run build
+npm test
 ```
 
 Then open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the generated `dist/` folder. Click the extension toolbar icon to open its side panel.
 
-Chrome 116 or newer is required for the side panel. On-device voice recognition requires a Chrome version that supports the local speech API and may download a language pack the first time it is used. The extension requests microphone access only after the user clicks the microphone button. Voice audio is required to be processed on-device; the code does not fall back to a remote speech service.
+Chrome 116 or newer is required for the side panel. On-device voice search requires Chrome 139 or newer and may download a language pack the first time it is used. It keeps listening across pauses and appends speech to the current query until the microphone button is clicked again. Chrome asks for microphone access only after the user starts voice search. Audio processing is local; the extension does not fall back to a remote speech service.
+
+The extension icon PNGs are included in `icons/`. To regenerate them from the source script, install the optional Pillow dependency with `python -m pip install -r requirements-icons.txt`, then run `python scripts/generate-icons.py`.
 
 ### Updating an existing install
 

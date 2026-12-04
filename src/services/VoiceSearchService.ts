@@ -10,18 +10,22 @@ export class VoiceSearchService {
   private recognizer: OnDeviceSpeechRecognizer | null = null;
   private listening = false;
   private preparing = false;
+  private shouldListen = false;
   private stopRequested = false;
   private receivedResult = false;
   private receivedError = false;
+  private finalTranscript = "";
+  private interimTranscript = "";
+  private restartTimer: number | undefined;
 
   constructor(private readonly callbacks: VoiceSearchCallbacks) {}
 
   get isListening(): boolean {
-    return this.listening;
+    return this.listening || this.shouldListen;
   }
 
   async start(): Promise<void> {
-    if (this.listening || this.preparing) return;
+    if (this.shouldListen || this.preparing) return;
 
     const speechWindow = window as SpeechRecognitionWindow;
     const Recognition =
@@ -44,6 +48,8 @@ export class VoiceSearchService {
     this.stopRequested = false;
     this.receivedResult = false;
     this.receivedError = false;
+    this.finalTranscript = "";
+    this.interimTranscript = "";
     this.callbacks.onPreparingChange(true);
     this.callbacks.onStatus("Preparing on-device voice search…");
 
@@ -75,13 +81,20 @@ export class VoiceSearchService {
       }
 
       recognizer.lang = language;
-      recognizer.continuous = false;
+      // Continuous mode plus restart-on-end keeps capture active until Stop is clicked.
+      recognizer.continuous = true;
       recognizer.interimResults = true;
       recognizer.maxAlternatives = 1;
       // Never fall back to a remote speech service for voice queries.
       recognizer.processLocally = true;
       this.attachEvents(recognizer, language);
+      this.shouldListen = true;
       recognizer.start();
+    } catch (error) {
+      this.shouldListen = false;
+      this.setListening(false);
+      this.callbacks.onStatus("");
+      throw error;
     } finally {
       this.preparing = false;
       this.callbacks.onPreparingChange(false);
@@ -89,8 +102,10 @@ export class VoiceSearchService {
   }
 
   stop(): void {
-    if (!this.listening) return;
+    if (!this.shouldListen) return;
+    this.shouldListen = false;
     this.stopRequested = true;
+    window.clearTimeout(this.restartTimer);
     this.recognizer?.stop();
     this.callbacks.onStatus("Stopping voice search.");
   }
@@ -100,40 +115,94 @@ export class VoiceSearchService {
     language: string,
   ): void {
     recognizer.onstart = () => {
-      this.listening = true;
-      this.callbacks.onListeningChange(true);
+      this.setListening(true);
       this.callbacks.onStatus("Listening. Speak to search.");
     };
 
     recognizer.onresult = (event) => {
-      const transcript = Array.from(event.results)
-        .map((result) => result[0]?.transcript ?? "")
-        .join(" ")
-        .replace(/\s+/g, " ")
-        .trim();
-      if (!transcript) return;
-
       this.receivedResult = true;
-      this.callbacks.onTranscript(transcript);
-      this.callbacks.onStatus(`Searching for ${transcript}`);
+      this.interimTranscript = "";
+
+      for (
+        let index = event.resultIndex;
+        index < event.results.length;
+        index += 1
+      ) {
+        const result = event.results[index];
+        const words = result?.[0]?.transcript.trim();
+        if (!words) continue;
+
+        if (result.isFinal)
+          this.finalTranscript = appendWords(this.finalTranscript, words);
+        else
+          this.interimTranscript = appendWords(this.interimTranscript, words);
+      }
+
+      const transcript = appendWords(
+        this.finalTranscript,
+        this.interimTranscript,
+      );
+      if (transcript) {
+        this.callbacks.onTranscript(transcript);
+        this.callbacks.onStatus(`Searching for ${transcript}`);
+      }
     };
 
     recognizer.onerror = (event) => {
+      // A no-speech event is a normal pause. The end handler restarts capture.
+      if (event.error === "no-speech") return;
+      if (event.error === "aborted" && this.stopRequested) return;
+
       this.receivedError = true;
-      this.listening = false;
-      this.callbacks.onListeningChange(false);
-      if (event.error !== "aborted")
-        this.callbacks.onError(this.messageFor(event.error, language));
+      this.shouldListen = false;
+      this.setListening(false);
+      this.callbacks.onStatus("");
+      this.callbacks.onError(this.messageFor(event.error, language));
     };
 
     recognizer.onend = () => {
-      const noSpeech =
-        !this.receivedResult && !this.receivedError && !this.stopRequested;
-      this.listening = false;
-      this.callbacks.onListeningChange(false);
+      if (this.interimTranscript) {
+        this.finalTranscript = appendWords(
+          this.finalTranscript,
+          this.interimTranscript,
+        );
+        this.interimTranscript = "";
+        this.emitFinalTranscript();
+      }
+
+      if (this.shouldListen && !this.receivedError) {
+        this.callbacks.onStatus("Listening. Speak to search.");
+        this.restartTimer = window.setTimeout(() => {
+          if (!this.shouldListen) return;
+          try {
+            recognizer.start();
+          } catch {
+            this.shouldListen = false;
+            this.setListening(false);
+            this.callbacks.onStatus("");
+            this.callbacks.onError(
+              "Voice search could not resume. Click the microphone to try again.",
+            );
+          }
+        }, 250);
+        return;
+      }
+
+      this.setListening(false);
       this.callbacks.onStatus("");
-      if (noSpeech) this.callbacks.onError("No speech detected. Try again.");
+      if (!this.receivedResult && !this.receivedError && !this.stopRequested) {
+        this.callbacks.onError("No speech detected. Try again.");
+      }
     };
+  }
+
+  private emitFinalTranscript(): void {
+    if (this.finalTranscript) this.callbacks.onTranscript(this.finalTranscript);
+  }
+
+  private setListening(isListening: boolean): void {
+    this.listening = isListening;
+    this.callbacks.onListeningChange(isListening);
   }
 
   private messageFor(error: string, language: string): string {
@@ -142,8 +211,12 @@ export class VoiceSearchService {
       "audio-capture": "No microphone is available.",
       "language-not-supported": `On-device voice search does not support ${language}.`,
       "service-not-allowed": "On-device voice recognition is unavailable.",
-      "no-speech": "No speech detected. Try again.",
+      network: "On-device voice recognition could not start.",
     };
     return messages[error] ?? "Voice search stopped unexpectedly.";
   }
+}
+
+function appendWords(existing: string, addition: string): string {
+  return [existing.trim(), addition.trim()].filter(Boolean).join(" ");
 }

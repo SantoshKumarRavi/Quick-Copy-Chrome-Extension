@@ -4,6 +4,7 @@ export interface EntryCardActions {
   readonly onCopy: (entry: Entry) => void;
   readonly onEdit: (entry: Entry) => void;
   readonly onDelete: (entry: Entry) => void;
+  readonly onMoveToTop: (entry: Entry) => void;
 }
 
 let tooltipSequence = 0;
@@ -80,6 +81,7 @@ export function createEntryCard(
       closeActionMenus(entryList);
       actions.onEdit(entry);
     }),
+    createMenuItem("Move to top", () => actions.onMoveToTop(entry)),
     createMenuItem("Delete", () => actions.onDelete(entry), true),
   );
 

@@ -189,14 +189,6 @@ body {
   white-space: nowrap;
   border: 0;
 }
-.search-wrap kbd {
-  font: 10px inherit;
-  color: #a0aaa4;
-  background: #f4f6f4;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 2px 5px;
-}
 .list-meta {
   display: flex;
   justify-content: space-between;

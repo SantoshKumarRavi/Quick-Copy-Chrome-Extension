@@ -42,15 +42,30 @@ export class EntryService {
     await this.replace(this.entries.filter((entry) => entry.id !== id));
   }
 
+  /** Move a frequently used item to the top of the saved order. */
+  async moveToTop(id: string): Promise<void> {
+    const index = this.entries.findIndex((entry) => entry.id === id);
+    if (index < 0) throw new Error("That item no longer exists.");
+    if (index === 0) return;
+
+    const next = [...this.entries];
+    const [entry] = next.splice(index, 1);
+    next.unshift(entry);
+    await this.replace(next);
+  }
+
   async import(contents: readonly EntryContent[]): Promise<number> {
     const knownValues = new Set(this.entries.map(identityFor));
     const additions: Entry[] = [];
 
     for (const content of contents) {
-      const key = identityFor(content);
+      const normalized = normalizeEntryContent(content.name, content.value);
+      if (!normalized) continue;
+
+      const key = identityFor(normalized);
       if (knownValues.has(key)) continue;
       knownValues.add(key);
-      additions.push(createEntry(content));
+      additions.push(createEntry(normalized));
     }
 
     if (additions.length > 0)
