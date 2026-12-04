@@ -26,6 +26,8 @@ export class AppController {
   private readonly backupPanel = getElement<HTMLElement>("#backup-panel");
   private readonly importFile = getElement<HTMLInputElement>("#import-file");
   private readonly voiceButton = getElement<HTMLButtonElement>("#voice-search");
+  private readonly voiceIndicator = getElement<HTMLElement>("#voice-indicator");
+  private readonly voiceStatus = getElement<HTMLElement>("#voice-status");
   private readonly themeButton = getElement<HTMLButtonElement>("#theme-toggle");
   private readonly toast = new Toast(getElement<HTMLElement>("#toast"));
   private readonly voiceSearch: VoiceSearchService;
@@ -56,17 +58,29 @@ export class AppController {
         this.render();
       },
       onStatus: (status) => {
-        getElement<HTMLElement>("#voice-status").textContent = status;
+        this.voiceStatus.textContent = status;
+        if (status.startsWith("Preparing")) this.setVoiceState("preparing");
+        else if (
+          status.startsWith("Listening") ||
+          status.startsWith("Searching")
+        ) {
+          this.setVoiceState("listening");
+        } else if (status.startsWith("Stopping")) {
+          this.setVoiceState("stopping");
+        } else if (!this.voiceSearch.isListening) {
+          this.setVoiceState("idle");
+        }
       },
       onListeningChange: (isListening) => {
         this.voiceButton.classList.toggle("is-listening", isListening);
         this.voiceButton.setAttribute("aria-pressed", String(isListening));
-        this.voiceButton.title = isListening
-          ? "Stop voice search"
-          : "Search by voice on this device";
+        this.setVoiceState(isListening ? "listening" : "idle");
       },
       onPreparingChange: (isPreparing) => {
         this.voiceButton.disabled = isPreparing;
+        if (isPreparing) this.setVoiceState("preparing");
+        else if (this.voiceSearch.isListening) this.setVoiceState("listening");
+        else this.setVoiceState("idle");
       },
       onError: (message) => this.toast.show(message),
     });
@@ -228,6 +242,22 @@ export class AppController {
     this.themeButton.setAttribute("aria-pressed", String(isDark));
     this.themeButton.setAttribute("aria-label", `Switch to ${nextTheme} mode`);
     this.themeButton.title = `Switch to ${nextTheme} mode`;
+  }
+
+  private setVoiceState(
+    state: "idle" | "preparing" | "listening" | "stopping",
+  ): void {
+    const labels = {
+      idle: { label: "Search by voice", indicator: "" },
+      preparing: { label: "Starting voice search", indicator: "Starting…" },
+      listening: { label: "Stop voice search", indicator: "Listening" },
+      stopping: { label: "Stopping voice search", indicator: "Stopping…" },
+    } as const;
+    const current = labels[state];
+    this.voiceButton.dataset.state = state;
+    this.voiceButton.setAttribute("aria-label", current.label);
+    this.voiceButton.title = current.label;
+    this.voiceIndicator.textContent = current.indicator;
   }
 
   private render(
