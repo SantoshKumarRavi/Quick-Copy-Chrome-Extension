@@ -35,22 +35,24 @@ export function createEntryCard(
   tooltip.id = `entry-tooltip-${++tooltipSequence}`;
   tooltip.setAttribute("role", "tooltip");
   tooltip.textContent = entry.value;
-  preview.setAttribute("aria-describedby", tooltip.id);
-  preview.addEventListener("pointerenter", () =>
-    card.classList.add("show-value-tooltip"),
-  );
-  preview.addEventListener("focus", () =>
-    card.classList.add("show-value-tooltip"),
-  );
-  card.addEventListener("pointerleave", () =>
-    card.classList.remove("show-value-tooltip"),
-  );
+  const showTooltipIfClipped = (): void => {
+    if (!isPreviewClipped(preview)) return;
+    preview.setAttribute("aria-describedby", tooltip.id);
+    card.classList.add("show-value-tooltip");
+  };
+  const hideTooltip = (): void => {
+    card.classList.remove("show-value-tooltip");
+    preview.removeAttribute("aria-describedby");
+  };
+  preview.addEventListener("pointerenter", showTooltipIfClipped);
+  preview.addEventListener("focus", showTooltipIfClipped);
+  card.addEventListener("pointerleave", hideTooltip);
   card.addEventListener("focusout", (event) => {
     if (
       !(event.relatedTarget instanceof Node) ||
       !card.contains(event.relatedTarget)
     ) {
-      card.classList.remove("show-value-tooltip");
+      hideTooltip();
     }
   });
 
@@ -92,7 +94,7 @@ export function createEntryCard(
     }
 
     closeActionMenus(entryList);
-    card.classList.remove("show-value-tooltip");
+    hideTooltip();
     menu.hidden = false;
     card.classList.add("has-open-menu");
     menuToggle.setAttribute("aria-expanded", "true");
@@ -103,6 +105,14 @@ export function createEntryCard(
   controls.append(copy, menuWrap);
   card.append(heading, preview, tooltip, controls);
   return card;
+}
+
+/** A preview only needs its full-value tooltip when CSS has clipped some text. */
+function isPreviewClipped(preview: HTMLElement): boolean {
+  return (
+    preview.scrollHeight > preview.clientHeight + 1 ||
+    preview.scrollWidth > preview.clientWidth + 1
+  );
 }
 
 export function closeActionMenus(container: HTMLElement): void {
