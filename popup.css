@@ -52,7 +52,8 @@
 body {
   margin: 0;
   min-width: 300px;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   background: var(--canvas);
   font-family:
     Inter,
@@ -65,7 +66,9 @@ body {
 }
 .app {
   position: relative;
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
   padding: 19px 18px 0;
   display: flex;
   flex-direction: column;
@@ -428,6 +431,7 @@ body {
 .entry-list {
   display: flex;
   flex: 1;
+  min-height: 0;
   flex-direction: column;
   gap: 8px;
   padding-bottom: 12px;
