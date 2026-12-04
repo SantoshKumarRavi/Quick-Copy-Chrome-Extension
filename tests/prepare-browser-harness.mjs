@@ -12,10 +12,18 @@ const browserMocks = `<script>
     { id: "voice", name: "Salary remote", value: "salary remote preference" },
     { id: "stack", name: "Full stack", value: "typescript react developer" },
   ];
+  const testStorage = {
+    quickCopyEntries: testEntries,
+    quickCopyTheme: window.localStorage.getItem("quickCopyTheme") ?? "light",
+  };
   window.chrome.storage = {
     local: {
-      get: async (key) => ({ [key]: testEntries }),
-      set: async (data) => Object.assign(testEntries, data.quickCopyEntries),
+      get: async (key) => ({ [key]: testStorage[key] }),
+      set: async (data) => {
+        Object.assign(testStorage, data);
+        if (typeof data.quickCopyTheme === "string")
+          window.localStorage.setItem("quickCopyTheme", data.quickCopyTheme);
+      },
     },
   };
   window.SpeechRecognition = class TestRecognition {

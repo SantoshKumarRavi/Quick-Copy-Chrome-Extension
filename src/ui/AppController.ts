@@ -3,6 +3,7 @@ import { BackupService } from "../services/BackupService.js";
 import { ClipboardService } from "../services/ClipboardService.js";
 import { EntryService } from "../services/EntryService.js";
 import { SearchService } from "../services/SearchService.js";
+import { ThemeService, type Theme } from "../services/ThemeService.js";
 import { VoiceSearchService } from "../services/VoiceSearchService.js";
 import { closeActionMenus, createEntryCard } from "./EntryCard.js";
 import { getElement, Toast } from "./dom.js";
@@ -21,8 +22,10 @@ export class AppController {
   private readonly backupPanel = getElement<HTMLElement>("#backup-panel");
   private readonly importFile = getElement<HTMLInputElement>("#import-file");
   private readonly voiceButton = getElement<HTMLButtonElement>("#voice-search");
+  private readonly themeButton = getElement<HTMLButtonElement>("#theme-toggle");
   private readonly toast = new Toast(getElement<HTMLElement>("#toast"));
   private readonly voiceSearch: VoiceSearchService;
+  private readonly theme: ThemeService;
   private editingId: string | null = null;
   private voiceBaseQuery = "";
 
@@ -32,6 +35,9 @@ export class AppController {
     private readonly clipboard: ClipboardService,
     private readonly backups: BackupService,
   ) {
+    this.theme = new ThemeService((selectedTheme) =>
+      this.updateThemeButton(selectedTheme),
+    );
     this.voiceSearch = new VoiceSearchService({
       onTranscript: (transcript) => {
         this.searchInput.value = this.search.appendVoiceTranscript(
@@ -60,7 +66,7 @@ export class AppController {
   async start(): Promise<void> {
     this.attachEventHandlers();
     try {
-      await this.entries.initialize();
+      await Promise.all([this.entries.initialize(), this.theme.initialize()]);
       this.render();
     } catch {
       this.toast.show("Could not load your saved items.");
@@ -68,6 +74,11 @@ export class AppController {
   }
 
   private attachEventHandlers(): void {
+    this.themeButton.addEventListener("click", () => {
+      void this.theme
+        .toggle()
+        .catch(() => this.toast.show("Could not save your theme preference."));
+    });
     getElement<HTMLButtonElement>("#add-toggle").addEventListener(
       "click",
       () => {
@@ -138,6 +149,15 @@ export class AppController {
         closeActionMenus(this.entryList);
       }
     });
+  }
+
+  private updateThemeButton(theme: Theme): void {
+    const isDark = theme === "dark";
+    const nextTheme = isDark ? "light" : "dark";
+    this.themeButton.textContent = isDark ? "☀ Light" : "☾ Dark";
+    this.themeButton.setAttribute("aria-pressed", String(isDark));
+    this.themeButton.setAttribute("aria-label", `Switch to ${nextTheme} mode`);
+    this.themeButton.title = `Switch to ${nextTheme} mode`;
   }
 
   private render(): void {

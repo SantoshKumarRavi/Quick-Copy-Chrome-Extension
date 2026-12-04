@@ -5,6 +5,7 @@ A local-first Chrome side panel for reusable text snippets. Save any name and va
 ## Features
 
 - Add, edit, delete, and search reusable entries.
+- Switch between light and dark mode from the top bar; your choice is saved locally.
 - Copy values with one click; multiline text is supported.
 - Hover over a preview to see the full value without opening it.
 - Use the three-dot menu to edit, delete, or move frequently used items to the top. The order is saved locally.
