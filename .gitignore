@@ -1,0 +1,6 @@
+node_modules/
+dist/
+Quick-Copy-Vault/
+Quick-Copy-Vault.zip
+*.crx
+.DS_Store

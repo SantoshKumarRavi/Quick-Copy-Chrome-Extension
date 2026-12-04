@@ -1,0 +1,5 @@
+node_modules/
+dist/
+Quick-Copy-Vault/
+Quick-Copy-Vault.zip
+package-lock.json

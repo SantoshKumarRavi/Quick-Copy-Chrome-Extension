@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Quick Copy Vault",
+  "version": "1.2.0",
+  "minimum_chrome_version": "116",
+  "description": "Save reusable application details locally and copy them with one click.",
+  "permissions": ["storage", "clipboardWrite", "sidePanel"],
+  "action": {
+    "default_title": "Open Quick Copy Vault"
+  },
+  "side_panel": {
+    "default_path": "popup.html"
+  },
+  "background": {
+    "service_worker": "service-worker.js",
+    "type": "module"
+  }
+}

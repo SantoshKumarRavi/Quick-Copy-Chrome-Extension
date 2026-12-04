@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quick Copy Vault</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <div class="brand-mark" aria-hidden="true">Q</div>
+        <div class="brand-copy">
+          <h1>Quick Copy</h1>
+          <p>Your details, ready when you are</p>
+        </div>
+        <button
+          id="add-toggle"
+          class="button button-primary add-button"
+          type="button"
+        >
+          <span aria-hidden="true">＋</span> Add
+        </button>
+      </header>
+
+      <form id="entry-form" class="entry-form" hidden>
+        <div class="form-heading">
+          <div>
+            <h2 id="form-title">Add an item</h2>
+            <p>Give it a name you can find quickly.</p>
+          </div>
+          <button
+            id="cancel-edit"
+            class="icon-button close-button"
+            type="button"
+            aria-label="Close form"
+          >
+            ×
+          </button>
+        </div>
+        <label for="entry-name">Name</label>
+        <input
+          id="entry-name"
+          name="name"
+          maxlength="80"
+          placeholder="e.g. Email address"
+          required
+          autocomplete="off"
+        />
+        <label for="entry-value">Value</label>
+        <textarea
+          id="entry-value"
+          name="value"
+          rows="4"
+          maxlength="12000"
+          placeholder="Type or paste your reusable text"
+          required
+        ></textarea>
+        <div class="form-actions">
+          <button id="save-entry" class="button button-primary" type="submit">
+            Save item
+          </button>
+        </div>
+      </form>
+
+      <div class="search-wrap">
+        <svg class="search-icon" aria-hidden="true" viewBox="0 0 24 24">
+          <circle cx="10.8" cy="10.8" r="7.1"></circle>
+          <path d="m16 16 4.5 4.5"></path>
+        </svg>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search your items"
+          aria-label="Search your items"
+          autocomplete="off"
+        />
+        <button
+          id="voice-search"
+          class="voice-button"
+          type="button"
+          aria-label="Search by voice"
+          title="Search by voice on this device"
+          aria-pressed="false"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <rect x="9" y="3" width="6" height="12" rx="3"></rect>
+            <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8"></path>
+          </svg>
+        </button>
+        <kbd>/</kbd>
+        <span
+          id="voice-status"
+          class="visually-hidden"
+          aria-live="polite"
+        ></span>
+      </div>
+      <div class="list-meta">
+        <span id="entry-count">0 items</span
+        ><button id="manage-data" class="text-button" type="button">
+          Backup / restore
+        </button>
+      </div>
+      <section id="entry-list" class="entry-list" aria-live="polite"></section>
+      <section id="empty-state" class="empty-state" hidden>
+        <div class="empty-icon" aria-hidden="true">↗</div>
+        <h2 id="empty-title">Nothing saved yet</h2>
+        <p id="empty-copy">
+          Add your first detail or answer. It will stay on this device.
+        </p>
+        <button id="empty-add" class="button button-secondary" type="button">
+          ＋ Add your first item
+        </button>
+      </section>
+      <footer class="footer">
+        <span class="privacy-dot"></span> Saved locally in this browser
+      </footer>
+
+      <div id="backup-panel" class="backup-panel" hidden>
+        <div class="backup-head">
+          <div>
+            <h2>Backup your items</h2>
+            <p>Move your saved entries between browsers.</p>
+          </div>
+          <button
+            id="close-backup"
+            class="icon-button close-button"
+            type="button"
+            aria-label="Close backup panel"
+          >
+            ×
+          </button>
+        </div>
+        <div class="backup-actions">
+          <button
+            id="export-data"
+            class="button button-secondary"
+            type="button"
+          >
+            Download backup</button
+          ><button
+            id="import-trigger"
+            class="button button-secondary"
+            type="button"
+          >
+            Restore backup</button
+          ><input
+            id="import-file"
+            type="file"
+            accept="application/json,.json"
+            hidden
+          />
+        </div>
+        <p class="backup-note">
+          Restoring adds entries from the backup. Existing entries with the same
+          name and value are skipped.
+        </p>
+      </div>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
