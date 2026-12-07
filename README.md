@@ -36,6 +36,8 @@ The project uses strict TypeScript and native browser APIs. Repository and servi
 
 ## Build and install
 
+The free edition supports up to 50 saved items. See the [launch guide](docs/launch.md) for Polar checkout, license activation configuration, and packaging.
+
 ```sh
 npm install
 npm run typecheck

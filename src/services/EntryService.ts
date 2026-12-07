@@ -23,10 +23,12 @@ export class EntryService {
     name: string,
     value: string,
     tags: readonly string[] = [],
+    limit = Infinity,
   ): Promise<void> {
     const content = normalizeEntryContent(name, value, tags);
     if (!content) throw new Error("Enter both a name and a value.");
 
+    this.checkCapacity(1, limit);
     await this.replace([createEntry(content), ...this.entries]);
   }
 
@@ -116,9 +118,26 @@ export class EntryService {
     await this.replace(next);
   }
 
-  async import(contents: readonly EntryContent[]): Promise<number> {
+  checkImportCapacity(contents: readonly EntryContent[], limit: number): void {
+    this.checkCapacity(this.getImportAdditions(contents).length, limit);
+  }
+
+  async import(contents: readonly EntryContent[], limit = Infinity): Promise<number> {
+    const additions = this.getImportAdditions(contents);
+    this.checkCapacity(additions.length, limit);
+    if (additions.length > 0)
+      await this.replace([...additions.map((content) => createEntry(content)), ...this.entries]);
+    return additions.length;
+  }
+
+  private checkCapacity(additions: number, limit: number): void {
+    if (additions > 0 && this.entries.length + additions > limit)
+      throw new Error(`The free plan allows ${limit} saved items. Free up space or activate a lifetime license.`);
+  }
+
+  private getImportAdditions(contents: readonly EntryContent[]): EntryContent[] {
     const knownValues = new Set(this.entries.map(identityFor));
-    const additions: Entry[] = [];
+    const additions: EntryContent[] = [];
 
     for (const content of contents) {
       const normalized = normalizeEntryContent(
@@ -131,12 +150,10 @@ export class EntryService {
       const key = identityFor(normalized);
       if (knownValues.has(key)) continue;
       knownValues.add(key);
-      additions.push(createEntry(normalized));
+      additions.push(normalized);
     }
 
-    if (additions.length > 0)
-      await this.replace([...additions, ...this.entries]);
-    return additions.length;
+    return additions;
   }
 
   private async replace(next: Entry[]): Promise<void> {

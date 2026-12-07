@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Quick Copy Vault",
-  "version": "1.9.9",
+  "version": "2.0.0",
   "minimum_chrome_version": "116",
   "description": "Save reusable application details locally and copy them with one click.",
   "icons": {
@@ -10,7 +10,14 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "permissions": ["storage", "clipboardWrite", "sidePanel"],
+  "permissions": [
+    "storage",
+    "clipboardWrite",
+    "sidePanel",
+    "activeTab",
+    "scripting"
+  ],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
   "action": {
     "default_title": "Open Quick Copy Vault",
     "default_icon": {

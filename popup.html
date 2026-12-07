@@ -36,6 +36,9 @@
             role="menu"
             hidden
           >
+            <button id="license-open" class="top-menu-item" type="button" role="menuitem" aria-haspopup="dialog">
+              Lifetime license
+            </button>
             <button
               id="theme-toggle"
               class="top-menu-item theme-toggle"
@@ -55,6 +58,15 @@
               role="menuitem"
             >
               Manage tags
+            </button>
+            <button
+              id="scan-settings-open"
+              class="top-menu-item"
+              type="button"
+              role="menuitem"
+              aria-haspopup="dialog"
+            >
+              Manage scan
             </button>
             <button
               id="add-toggle"
@@ -88,9 +100,69 @@
             >
               Voice notes
             </button>
+            <button
+              id="easy-apply-follow-open"
+              class="top-menu-item"
+              type="button"
+              role="menuitem"
+              aria-haspopup="dialog"
+            >
+              Manage Easy Apply follow
+            </button>
           </div>
         </div>
       </header>
+
+      <dialog id="license-dialog" class="settings-dialog" aria-labelledby="license-title">
+        <div class="form-heading">
+          <h2 id="license-title">Lifetime license</h2>
+          <form method="dialog">
+            <button class="icon-button close-button" aria-label="Close license settings">×</button>
+          </form>
+        </div>
+        <p class="form-help">Save up to 50 items for free. Unlock more with a one-time $5 purchase.</p>
+        <p id="license-status" class="form-help" role="status"></p>
+        <a id="license-buy" class="button button-secondary" target="_blank" rel="noopener noreferrer" hidden>Buy lifetime license</a>
+        <form id="license-form" hidden>
+          <label for="license-key">License key</label>
+          <input id="license-key" type="password" required autocomplete="off" spellcheck="false" maxlength="180" />
+          <button class="button button-primary" type="submit">Activate license</button>
+        </form>
+        <a id="license-portal" href="https://polar.sh/purchases" target="_blank" rel="noopener noreferrer" hidden>Manage activations in Polar</a>
+      </dialog>
+
+      <dialog id="scan-settings-dialog" class="settings-dialog" aria-labelledby="scan-settings-title">
+        <div class="form-heading">
+          <h2 id="scan-settings-title">Manage scan</h2>
+          <form method="dialog">
+            <button class="icon-button close-button" aria-label="Close scan settings">×</button>
+          </form>
+        </div>
+        <label class="settings-toggle">
+          <input id="scan-visible-only" type="checkbox" aria-describedby="scan-settings-help" />
+          Scan only visible form fields
+        </label>
+        <p id="scan-settings-help" class="form-help">
+          When off, Scan page includes form fields farther up and down the page.
+        </p>
+        <p id="scan-settings-status" class="form-help" role="status" hidden></p>
+      </dialog>
+
+      <dialog id="easy-apply-follow-dialog" class="settings-dialog" aria-labelledby="easy-apply-follow-title">
+        <div class="form-heading">
+          <h2 id="easy-apply-follow-title">LinkedIn Easy Apply</h2>
+          <form method="dialog">
+            <button class="icon-button close-button" aria-label="Close Easy Apply settings">
+              ×
+            </button>
+          </form>
+        </div>
+        <label class="settings-toggle">
+          <input id="easy-apply-follow-enabled" type="checkbox" />
+          Automatically uncheck “Follow company”
+        </label>
+        <p id="easy-apply-follow-status" class="form-help" role="status"></p>
+      </dialog>
 
       <form id="entry-form" class="entry-form" hidden>
         <div class="form-heading">
@@ -117,14 +189,33 @@
           autocomplete="off"
         />
         <label for="entry-value">Value</label>
-        <textarea
-          id="entry-value"
-          name="value"
-          rows="4"
-          maxlength="12000"
-          placeholder="Type or paste your reusable text"
-          required
-        ></textarea>
+        <div class="value-tabs" role="tablist" aria-label="Value view">
+          <button id="value-markdown-tab" type="button" role="tab"
+            aria-selected="true" aria-controls="value-markdown-panel">
+            Markdown
+          </button>
+          <button id="value-preview-tab" type="button" role="tab"
+            aria-selected="false" aria-controls="value-preview-panel" tabindex="-1">
+            Preview
+          </button>
+        </div>
+        <div id="value-markdown-panel" role="tabpanel" aria-labelledby="value-markdown-tab">
+          <textarea
+            id="entry-value"
+            name="value"
+            rows="4"
+            maxlength="12000"
+            placeholder="Type or paste your reusable text"
+            required
+          ></textarea>
+        </div>
+        <div id="value-preview-panel" role="tabpanel" aria-labelledby="value-preview-tab" hidden>
+          <div id="value-markdown-preview" class="value-markdown-preview" tabindex="0"
+            role="region" aria-label="Formatted value"></div>
+          <button id="copy-formatted-value" class="button button-secondary" type="button">
+            Copy formatted
+          </button>
+        </div>
         <label for="entry-tag">Tag</label>
         <select id="entry-tag" name="tag" class="entry-tag-select">
           <option value="">No tag</option>
@@ -182,6 +273,30 @@
           aria-live="polite"
         ></span>
       </div>
+      <div class="auto-search-controls">
+        <button
+          id="scan-page"
+          class="auto-search-sync"
+          type="button"
+          data-scan-mode="full"
+          aria-label="Scan Search: full page"
+          title="Scan Search: full page"
+        >
+          <span id="scan-label">Scan Search</span>
+          <svg class="scan-mode-full" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"></path>
+          </svg>
+          <svg class="scan-mode-visible" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M8 4H4v4m12-4h4v4m0 8v4h-4m-8 0H4v-4M8 12h8"></path>
+          </svg>
+        </button>
+      </div>
+      <p
+        id="auto-search-status"
+        class="form-help"
+        aria-live="polite"
+        hidden
+      ></p>
       <div class="tag-filter-row">
         <svg class="tag-filter-icon" aria-hidden="true" viewBox="0 0 24 24">
           <path d="M4 5h16l-6.2 7.1v5.2l-3.6 1.8v-7L4 5Z"></path>
@@ -235,7 +350,18 @@
         </button>
       </section>
       <footer class="footer">
-        <span class="privacy-dot"></span> Saved locally in this browser
+        <span class="privacy-note"
+          ><span class="privacy-dot"></span> Saved locally in this browser</span
+        >
+        <button
+          id="back-to-top"
+          class="button button-secondary back-to-top"
+          type="button"
+          aria-controls="entry-list"
+          hidden
+        >
+          <span aria-hidden="true">↑</span> Back to top
+        </button>
       </footer>
 
       <input
@@ -306,6 +432,22 @@
             Copy text
           </button>
           <button
+            id="voice-notes-paste"
+            class="icon-button entry-icon-action entry-paste-action"
+            type="button"
+            aria-label="Paste copied voice note"
+            title="Paste copied voice note into the active field"
+            hidden
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M9 4H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3"
+              ></path>
+              <rect x="9" y="2" width="6" height="4" rx="1"></rect>
+              <path d="M12 9v7m-3-3 3 3 3-3"></path>
+            </svg>
+          </button>
+          <button
             id="voice-notes-clear"
             class="icon-button voice-notes-clear"
             type="button"
@@ -346,11 +488,7 @@
               autocomplete="off"
               required
             />
-            <button
-              id="save-tag"
-              class="button button-primary"
-              type="submit"
-            >
+            <button id="save-tag" class="button button-primary" type="submit">
               Create
             </button>
             <button

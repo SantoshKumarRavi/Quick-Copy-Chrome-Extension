@@ -208,6 +208,62 @@ body {
   border: 1px solid var(--line);
   border-radius: 10px;
 }
+
+.auto-search-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+
+.auto-search-sync {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--accent-border);
+  border-radius: 9px;
+  background: var(--mint);
+  color: var(--green);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.auto-search-sync:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.auto-search-sync svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.auto-search-sync[data-scan-mode="full"] .scan-mode-visible,
+.auto-search-sync[data-scan-mode="visible"] .scan-mode-full {
+  display: none;
+}
+
+#license-dialog form[hidden],
+#license-dialog a[hidden] {
+  display: none;
+}
+#license-form {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
 .search-icon {
   width: 17px;
   height: 17px;
@@ -672,8 +728,37 @@ body {
 }
 .copy-action {
   width: auto;
-  min-width: 86px;
-  padding: 7px 14px;
+}
+.entry-icon-action {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0;
+}
+.entry-icon-action svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.entry-paste-action {
+  animation: paste-action-appear 0.18s ease-out;
+}
+@keyframes paste-action-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 .entry-menu-wrap {
   position: relative;
@@ -758,10 +843,24 @@ body {
 .footer {
   margin-top: auto;
   border-top: 1px solid var(--line);
-  padding: 11px 0 13px;
+  min-height: 38px;
+  padding: 5px 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.footer:has(.back-to-top:not([hidden])) {
+  justify-content: space-between;
+}
+.back-to-top {
+  padding: 4px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.privacy-note {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 6px;
   color: var(--muted);
   font-size: 10px;
@@ -793,6 +892,26 @@ body {
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 14px;
+}
+.settings-dialog {
+  width: calc(100% - 20px);
+  max-width: 420px;
+  padding: 17px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.settings-dialog::backdrop {
+  background: #10171366;
+}
+.settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings-toggle input {
+  accent-color: var(--green-action);
 }
 .form-heading h2,
 .backup-head h2 {
@@ -839,6 +958,54 @@ body {
 .entry-form input::placeholder,
 .entry-form textarea::placeholder {
   color: var(--placeholder);
+}
+.value-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.value-tabs button {
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.value-tabs [aria-selected="true"] {
+  border-color: var(--accent-border);
+  background: var(--mint);
+  color: var(--green);
+}
+.value-markdown-preview {
+  min-height: 80px;
+  max-height: 260px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 9px 10px;
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.value-markdown-preview > :first-child {
+  margin-top: 0;
+}
+.value-markdown-preview > :last-child {
+  margin-bottom: 0;
+}
+.value-markdown-preview pre {
+  white-space: pre-wrap;
+}
+.value-markdown-preview a {
+  color: var(--green);
+}
+#copy-formatted-value {
+  margin-top: 6px;
 }
 .form-help {
   margin: 5px 0 0;

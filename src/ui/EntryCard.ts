@@ -1,7 +1,8 @@
 import type { Entry } from "../domain/Entry.js";
 
 export interface EntryCardActions {
-  readonly onCopy: (entry: Entry) => void;
+  readonly onCopy: (entry: Entry) => Promise<boolean>;
+  readonly onPaste: (entry: Entry) => void;
   readonly onEdit: (entry: Entry) => void;
   readonly onDelete: (entry: Entry) => void;
 }
@@ -117,10 +118,34 @@ export function createEntryCard(
   const controls = document.createElement("div");
   controls.className = "entry-controls";
   const copy = document.createElement("button");
-  copy.className = "entry-action copy-action";
+  copy.className = "entry-action copy-action entry-icon-action";
   copy.type = "button";
-  copy.textContent = "Copy";
-  copy.addEventListener("click", () => actions.onCopy(entry));
+  copy.innerHTML =
+    '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"></path></svg>';
+  copy.title = `Copy ${entry.name}`;
+  copy.setAttribute("aria-label", `Copy ${entry.name}`);
+
+  const paste = document.createElement("button");
+  paste.className = "entry-action entry-icon-action entry-paste-action";
+  paste.type = "button";
+  paste.innerHTML =
+    '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3"></path><rect x="9" y="2" width="6" height="4" rx="1"></rect><path d="M12 9v7m-3-3 3 3 3-3"></path></svg>';
+  paste.title = `Paste ${entry.name} into the active field`;
+  paste.setAttribute("aria-label", paste.title);
+  paste.hidden = true;
+  paste.addEventListener("click", () => actions.onPaste(entry));
+  let pasteHideTimer: number | undefined;
+  copy.addEventListener("click", () => {
+    void actions.onCopy(entry).then((copied) => {
+      if (!copied) return;
+      paste.hidden = false;
+      if (pasteHideTimer !== undefined) window.clearTimeout(pasteHideTimer);
+      pasteHideTimer = window.setTimeout(() => {
+        paste.hidden = true;
+        pasteHideTimer = undefined;
+      }, 10_000);
+    });
+  });
 
   const menuWrap = document.createElement("div");
   menuWrap.className = "entry-menu-wrap";
@@ -159,7 +184,7 @@ export function createEntryCard(
   });
 
   menuWrap.append(menuToggle, menu);
-  controls.append(copy, menuWrap, previewButton);
+  controls.append(copy, paste, menuWrap, previewButton);
   card.append(heading, preview);
   if (tagList.childElementCount > 0) card.append(tagList);
   card.append(controls);

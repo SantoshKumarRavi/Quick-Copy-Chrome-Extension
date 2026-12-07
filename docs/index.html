@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Save and copy reusable text from a private Chrome side panel.">
+  <title>Quick Copy Vault</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #182b22; background: #f4f7f3; }
+    body { margin: 0; }
+    main { max-width: 700px; margin: auto; padding: 64px 24px 48px; }
+    header { padding-bottom: 28px; }
+    h1 { font-size: clamp(2.75rem, 8vw, 4.75rem); line-height: .98; letter-spacing: -.06em; margin: 0 0 20px; }
+    h2 { font-size: 1.35rem; margin: 0 0 .75rem; }
+    p, li { line-height: 1.6; }
+    section { padding: 24px 0; border-top: 1px solid #cbd9cf; }
+    a { color: #175b38; text-underline-offset: .2em; }
+    .button { display: inline-block; border-radius: 8px; padding: 12px 18px; background: #175b38; color: #fff; font-weight: 650; text-decoration: none; }
+    .intro { max-width: 52ch; font-size: 1.16rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Quick Copy Vault</h1>
+      <p class="intro">Keep your application answers and reusable text in Chrome’s side panel. Organize them with tags, find them by text or voice, and copy them in one click.</p>
+      <a class="button" href="https://github.com/SantoshKumarRavi/Quick-Copy-Chrome-Extension/releases/latest">Download for Chrome</a>
+    </header>
+    <section aria-labelledby="install">
+      <h2 id="install">Install the ZIP</h2>
+      <ol>
+        <li>Download and extract the ZIP to a folder you plan to keep.</li>
+        <li>In Chrome, open <code>chrome://extensions</code> and turn on Developer mode.</li>
+        <li>Choose <strong>Load unpacked</strong>, select the folder containing <code>manifest.json</code>, and open Quick Copy Vault from the toolbar.</li>
+      </ol>
+      <p>Requires Chrome 116 or later. On-device voice features require a supported Chrome version and language pack. Export a backup before switching install folders, since a different extension ID can have separate storage.</p>
+    </section>
+    <section aria-labelledby="pricing">
+      <h2 id="pricing">Pricing</h2>
+      <p>Save up to 50 items for free. The planned lifetime license is $5 once and removes the entry cap for up to three Chrome profiles. Checkout will appear here after launch.</p>
+    </section>
+    <section aria-labelledby="privacy">
+      <h2 id="privacy">Privacy</h2>
+      <p>Your snippets, tags, and preferences stay in your browser profile. Backups are local files. Scan Search reads form fields from the current site with your permission and matches them to saved items locally. The optional Easy Apply follow setting uses LinkedIn access to clear the follow-company checkbox. Voice search and notes process audio on-device.</p>
+      <p>When licensing is available, Polar handles checkout and license validation. Quick Copy Vault sends activation and license details to Polar for that purpose. Keep backups and license keys private.</p>
+    </section>
+    <section aria-labelledby="support">
+      <h2 id="support">Support</h2>
+      <p>Use <a href="https://github.com/SantoshKumarRavi/Quick-Copy-Chrome-Extension/issues">GitHub Issues</a> for installation and feature questions. Leave your saved content and keys out of public reports.</p>
+    </section>
+  </main>
+</body>
+</html>

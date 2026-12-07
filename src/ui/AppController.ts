@@ -1,7 +1,13 @@
 import type { Entry } from "../domain/Entry.js";
 import { BackupService } from "../services/BackupService.js";
 import { ClipboardService } from "../services/ClipboardService.js";
+import {
+  isEasyApplyFollowEnabled,
+  setEasyApplyFollowEnabled,
+} from "../services/EasyApplyFollow.js";
 import { EntryService } from "../services/EntryService.js";
+import { FREE_ENTRY_LIMIT, LicenseService } from "../services/LicenseService.js";
+import { renderMarkdown } from "../services/MarkdownPreview.js";
 import { SearchService } from "../services/SearchService.js";
 import { TagService } from "../services/TagService.js";
 import { ThemeService, type Theme } from "../services/ThemeService.js";
@@ -13,6 +19,8 @@ import {
 } from "./EntryCard.js";
 import { getElement, Toast } from "./dom.js";
 
+const visibleScanSetting = "quickCopyScanVisibleOnly";
+
 interface EntryListPosition {
   readonly scrollTop: number;
   readonly anchorIds: readonly string[];
@@ -20,11 +28,39 @@ interface EntryListPosition {
 }
 
 export class AppController {
+  private readonly easyApplyDialog =
+    getElement<HTMLDialogElement>("#easy-apply-follow-dialog");
+  private readonly easyApplyToggle =
+    getElement<HTMLInputElement>("#easy-apply-follow-enabled");
+  private readonly easyApplyStatus =
+    getElement<HTMLElement>("#easy-apply-follow-status");
+  private savingEasyApplySetting = false;
+  private readonly licenses = new LicenseService();
+  private readonly licenseDialog = getElement<HTMLDialogElement>("#license-dialog");
+  private readonly licenseForm = getElement<HTMLFormElement>("#license-form");
+  private readonly licenseStatus = getElement<HTMLElement>("#license-status");
+  private savingEntries = false;
   private readonly form = getElement<HTMLFormElement>("#entry-form");
   private readonly nameInput = getElement<HTMLInputElement>("#entry-name");
   private readonly valueInput = getElement<HTMLTextAreaElement>("#entry-value");
+  private readonly markdownTab = getElement<HTMLButtonElement>("#value-markdown-tab");
+  private readonly previewTab = getElement<HTMLButtonElement>("#value-preview-tab");
+  private readonly markdownPanel = getElement<HTMLElement>("#value-markdown-panel");
+  private readonly previewPanel = getElement<HTMLElement>("#value-preview-panel");
+  private readonly markdownPreview = getElement<HTMLElement>("#value-markdown-preview");
+  private readonly copyFormattedButton = getElement<HTMLButtonElement>("#copy-formatted-value");
   private readonly tagSelect = getElement<HTMLSelectElement>("#entry-tag");
   private readonly searchInput = getElement<HTMLInputElement>("#search");
+  private readonly autoSearchStatus = getElement<HTMLElement>(
+    "#auto-search-status",
+  );
+  private readonly scanPageButton = getElement<HTMLButtonElement>("#scan-page");
+  private readonly scanSettingsDialog =
+    getElement<HTMLDialogElement>("#scan-settings-dialog");
+  private readonly visibleScanToggle =
+    getElement<HTMLInputElement>("#scan-visible-only");
+  private readonly scanSettingsStatus =
+    getElement<HTMLElement>("#scan-settings-status");
   private readonly tagFilterList = getElement<HTMLElement>("#tag-filter-list");
   private readonly tagFilterPanel =
     getElement<HTMLElement>("#tag-filter-panel");
@@ -41,6 +77,8 @@ export class AppController {
   private readonly topActionsMenu =
     getElement<HTMLElement>("#top-actions-menu");
   private readonly entryList = getElement<HTMLElement>("#entry-list");
+  private readonly backToTopButton =
+    getElement<HTMLButtonElement>("#back-to-top");
   private readonly emptyState = getElement<HTMLElement>("#empty-state");
   private readonly emptyTitle = getElement<HTMLElement>("#empty-title");
   private readonly emptyCopy = getElement<HTMLElement>("#empty-copy");
@@ -66,6 +104,8 @@ export class AppController {
     "#voice-notes-status",
   );
   private readonly themeButton = getElement<HTMLButtonElement>("#theme-toggle");
+  private readonly voiceNotesPasteButton =
+    getElement<HTMLButtonElement>("#voice-notes-paste");
   private readonly toast = new Toast(getElement<HTMLElement>("#toast"));
   private readonly voiceSearch: VoiceSearchService;
   private readonly voiceNotesCapture: VoiceSearchService;
@@ -79,6 +119,11 @@ export class AppController {
   private dragPointerY: number | null = null;
   private autoScrollFrame: number | null = null;
   private previousScrollFrameTime = 0;
+  private isScanningPage = false;
+  private scannedQuery?: { text: string; fields: string[][] };
+  private pendingScanSetting?: Promise<void>;
+  private voiceNotesCopiedValue: string | null = null;
+  private voiceNotesPasteTimer: number | null = null;
 
   constructor(
     private readonly entries: EntryService,
@@ -170,6 +215,10 @@ export class AppController {
 
   async start(): Promise<void> {
     this.attachEventHandlers();
+    void this.licenses.refresh().catch(() => {});
+    void chrome.storage.local.get(visibleScanSetting)
+      .then((settings) => this.updateScanModeIcon(settings[visibleScanSetting] === true))
+      .catch(() => {});
     try {
       await Promise.all([this.entries.initialize(), this.theme.initialize()]);
       await this.tags.initialize(this.entries.all);
@@ -180,6 +229,48 @@ export class AppController {
   }
 
   private attachEventHandlers(): void {
+    getElement<HTMLButtonElement>("#license-open").addEventListener("click", () => {
+      this.closeTopActionsMenu();
+      this.licenseDialog.showModal();
+      this.showLicenseStatus();
+      void this.licenses.refresh().then(() => this.showLicenseStatus()).catch(() => {});
+    });
+    this.licenseForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      void this.activateLicense();
+    });
+    getElement<HTMLButtonElement>("#scan-settings-open").addEventListener(
+      "click",
+      () => {
+        this.closeTopActionsMenu();
+        this.scanSettingsDialog.showModal();
+        void this.loadScanSetting();
+      },
+    );
+    this.scanSettingsDialog.addEventListener("close", () =>
+      this.topActionsButton.focus(),
+    );
+    this.visibleScanToggle.addEventListener("change", () =>
+      void this.saveScanSetting(),
+    );
+    getElement<HTMLButtonElement>("#easy-apply-follow-open").addEventListener(
+      "click",
+      () => {
+        this.closeTopActionsMenu();
+        this.easyApplyDialog.showModal();
+        if (!this.savingEasyApplySetting) void this.refreshEasyApplySetting();
+      },
+    );
+    this.easyApplyDialog.addEventListener("close", () => this.topActionsButton.focus());
+    this.easyApplyToggle.addEventListener("change", () => void this.saveEasyApplySetting());
+    this.scanPageButton.addEventListener(
+      "click",
+      () => void this.scanActivePage(),
+    );
+    this.voiceNotesPasteButton.addEventListener("click", () => {
+      if (this.voiceNotesCopiedValue !== null)
+        void this.pasteValue(this.voiceNotesCopiedValue);
+    });
     this.topActionsButton.addEventListener("click", () => {
       this.setTopActionsMenuOpen(this.topActionsMenu.hidden);
     });
@@ -203,7 +294,29 @@ export class AppController {
       () => this.closeForm(),
     );
     this.form.addEventListener("submit", (event) => void this.saveForm(event));
-    this.searchInput.addEventListener("input", () => this.render());
+    this.markdownTab.addEventListener("click", () => this.showValuePreview(false));
+    this.previewTab.addEventListener("click", () => this.showValuePreview(true));
+    for (const tab of [this.markdownTab, this.previewTab]) {
+      tab.addEventListener("keydown", (event) => {
+        const { key } = event;
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
+        event.preventDefault();
+        const showPreview =
+          key === "End" || (key !== "Home" && tab === this.markdownTab);
+        this.showValuePreview(showPreview);
+        (showPreview ? this.previewTab : this.markdownTab).focus();
+      });
+    }
+    this.valueInput.addEventListener("invalid", () => this.showValuePreview(false));
+    this.markdownPreview.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest("a"))
+        event.preventDefault();
+    });
+    this.copyFormattedButton.addEventListener("click", () => void this.copyFormattedValue());
+    this.searchInput.addEventListener("input", () => {
+      this.scannedQuery = undefined;
+      this.render();
+    });
     getElement<HTMLButtonElement>("#manage-tags").addEventListener(
       "click",
       () => {
@@ -385,8 +498,19 @@ export class AppController {
       void this.moveEntry(draggedEntryId, entryId, placement);
     });
     this.entryList.addEventListener("dragend", () => this.clearDragState());
-    this.entryList.addEventListener("scroll", hideVisibleValueTooltip, {
-      passive: true,
+    this.entryList.addEventListener(
+      "scroll",
+      () => {
+        hideVisibleValueTooltip();
+        this.updateBackToTop();
+      },
+      { passive: true },
+    );
+    this.backToTopButton.addEventListener("click", () => {
+      if (document.activeElement === this.backToTopButton)
+        this.searchInput.focus({ preventScroll: true });
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      this.entryList.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
     });
     this.entryList.addEventListener("dragleave", (event) => {
       if (
@@ -455,6 +579,11 @@ export class AppController {
     this.voiceNotesCapture.stop(true);
     this.voiceNotesBaseText = "";
     this.voiceNotesText.value = "";
+    this.voiceNotesCopiedValue = null;
+    this.voiceNotesPasteButton.hidden = true;
+    if (this.voiceNotesPasteTimer !== null)
+      window.clearTimeout(this.voiceNotesPasteTimer);
+    this.voiceNotesPasteTimer = null;
     this.voiceNotesText.focus();
   }
 
@@ -466,6 +595,14 @@ export class AppController {
     }
     try {
       await this.clipboard.copy(this.voiceNotesText.value);
+      this.voiceNotesCopiedValue = this.voiceNotesText.value;
+      this.voiceNotesPasteButton.hidden = false;
+      if (this.voiceNotesPasteTimer !== null)
+        window.clearTimeout(this.voiceNotesPasteTimer);
+      this.voiceNotesPasteTimer = window.setTimeout(() => {
+        this.voiceNotesPasteButton.hidden = true;
+        this.voiceNotesPasteTimer = null;
+      }, 10_000);
       this.toast.show("Voice note copied.");
     } catch {
       this.toast.show("Could not access the clipboard. Try again.");
@@ -499,14 +636,19 @@ export class AppController {
   private render(
     previousPositions?: ReadonlyMap<string, { left: number; top: number }>,
     previousListPosition?: EntryListPosition,
-  ): void {
+  ): number {
     const allEntries = this.entries.all;
     this.renderTagChoices(allEntries);
-    const matchingEntries = this.search.filter(
-      allEntries,
-      this.searchInput.value,
-      [...this.selectedTags],
-    );
+    const query = this.searchInput.value.trim();
+    const tags = [...this.selectedTags];
+    let matchingEntries: Entry[];
+    if (this.scannedQuery && query === this.scannedQuery.text) {
+      matchingEntries = this.search.rankByFormOrder(allEntries, this.scannedQuery.fields, tags);
+    } else if (query) {
+      matchingEntries = this.search.rankByTerms(allEntries, [query, ...query.split(/\s+/)], tags);
+    } else {
+      matchingEntries = this.search.filter(allEntries, "", tags);
+    }
     this.countLabel.textContent = `${allEntries.length} ${allEntries.length === 1 ? "item" : "items"}`;
     hideVisibleValueTooltip();
     this.entryList.replaceChildren();
@@ -530,7 +672,8 @@ export class AppController {
       createEntryCard(
         entry,
         {
-          onCopy: (item) => void this.copyEntry(item),
+          onCopy: (item) => this.copyEntry(item),
+          onPaste: (item) => void this.pasteValue(item.value),
           onEdit: (item) => this.openForm(item),
           onDelete: (item) => void this.deleteEntry(item),
         },
@@ -540,7 +683,287 @@ export class AppController {
     this.entryList.append(...cards);
     if (previousListPosition)
       this.restoreEntryListPosition(previousListPosition);
+    this.updateBackToTop();
     if (previousPositions) this.animateCardPositions(previousPositions);
+    return matchingEntries.length;
+  }
+
+  private updateBackToTop(): void {
+    this.backToTopButton.hidden = this.entryList.hidden || this.entryList.scrollTop <= 0;
+  }
+
+  private async scanActivePage(): Promise<void> {
+    if (this.isScanningPage) return;
+    this.isScanningPage = true;
+    this.scanPageButton.disabled = true;
+    this.scanPageButton.setAttribute("aria-busy", "true");
+    getElement<HTMLElement>("#scan-label").textContent = "Scanning…";
+    this.autoSearchStatus.hidden = false;
+    this.autoSearchStatus.textContent = "Scanning the current page…";
+    try {
+      // Start the optional permission request directly from the button click
+      // so Chrome can associate the request with the user's gesture.
+      if (
+        !(await chrome.permissions.request({
+          origins: ["http://*/*", "https://*/*"],
+        }))
+      )
+        throw new Error("Chrome site access was not granted.");
+      await this.pendingScanSetting?.catch(() => {});
+      const settings = await chrome.storage.local.get(visibleScanSetting);
+      const visibleOnly = settings[visibleScanSetting] === true;
+      this.updateScanModeIcon(visibleOnly);
+      if (visibleOnly)
+        this.autoSearchStatus.textContent = "Scanning visible form fields…";
+      const [tab] = await chrome.tabs.query({
+        active: true,
+        lastFocusedWindow: true,
+      });
+      if (!tab?.id) throw new Error("No active tab");
+      const results = await chrome.scripting.executeScript({
+        target: { tabId: tab.id, allFrames: !visibleOnly },
+        args: [visibleOnly],
+        func: (visibleOnly: boolean) => {
+          type Bounds = Pick<DOMRect, "left" | "top" | "right" | "bottom">;
+          const fields: string[][] = [];
+
+          function clippedBounds(
+            element: Element,
+            viewport: Bounds,
+          ): Bounds | null {
+            const view = element.ownerDocument.defaultView;
+            if (!view || !element.checkVisibility({ checkVisibilityCSS: true }))
+              return null;
+            const rect = element.getBoundingClientRect();
+            let left = Math.max(rect.left, viewport.left);
+            let top = Math.max(rect.top, viewport.top);
+            let right = Math.min(rect.right, viewport.right);
+            let bottom = Math.min(rect.bottom, viewport.bottom);
+
+            for (
+              let parent = element.parentElement;
+              parent;
+              parent = parent.parentElement
+            ) {
+              if (parent === element.ownerDocument.documentElement) break;
+              const style = view.getComputedStyle(parent);
+              if (
+                style.overflowX === "visible" &&
+                style.overflowY === "visible"
+              )
+                continue;
+              const clip = parent.getBoundingClientRect();
+              if (style.overflowX !== "visible") {
+                left = Math.max(left, clip.left + parent.clientLeft);
+                right = Math.min(
+                  right,
+                  clip.left + parent.clientLeft + parent.clientWidth,
+                );
+              }
+              if (style.overflowY !== "visible") {
+                top = Math.max(top, clip.top + parent.clientTop);
+                bottom = Math.min(
+                  bottom,
+                  clip.top + parent.clientTop + parent.clientHeight,
+                );
+              }
+            }
+            return right > left && bottom > top
+              ? { left, top, right, bottom }
+              : null;
+          }
+
+          function collectFields(doc: Document, viewport?: Bounds): void {
+            for (const field of doc.querySelectorAll<
+              HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+            >("input, textarea, select")) {
+              if (
+                field.disabled ||
+                ("readOnly" in field && field.readOnly) ||
+                field.getClientRects().length === 0 ||
+                (viewport && !clippedBounds(field, viewport)) ||
+                (field.localName === "input" &&
+                  ["hidden", "submit", "button", "reset", "image"].includes(
+                    field.type,
+                  ))
+              )
+                continue;
+              const parts: string[] = [];
+              if (field.labels)
+                parts.push(
+                  ...Array.from(field.labels, (label) => label.innerText),
+                );
+              const labelledBy = field.getAttribute("aria-labelledby");
+              if (labelledBy)
+                parts.push(
+                  ...labelledBy
+                    .split(/\s+/)
+                    .map((id) => doc.getElementById(id)?.innerText ?? ""),
+                );
+              const wrappingLabel = field.closest("label")?.innerText;
+              if (wrappingLabel) parts.push(wrappingLabel);
+              if (viewport) {
+                const legend = field
+                  .closest("fieldset")
+                  ?.querySelector<HTMLElement>(":scope > legend");
+                if (legend) parts.push(legend.innerText);
+              }
+              let context = field.parentElement;
+              for (let depth = 0; context && depth < 3; depth += 1) {
+                if (
+                  context.querySelectorAll("input, textarea, select").length > 1
+                )
+                  break;
+                const labelContext = context.cloneNode(true) as HTMLElement;
+                labelContext
+                  .querySelectorAll("input, textarea, select, button")
+                  .forEach((control) => control.remove());
+                const nearbyText = labelContext.innerText.trim();
+                if (nearbyText && nearbyText.length <= 100) {
+                  parts.push(nearbyText);
+                  break;
+                }
+                context = context.parentElement;
+              }
+              parts.push(
+                field.getAttribute("aria-label") ?? "",
+                field.getAttribute("placeholder") ?? "",
+                field.getAttribute("name") ?? "",
+                field.id,
+                field.getAttribute("autocomplete") ?? "",
+              );
+              if (field.localName === "input") {
+                const typeHints: Record<string, string> = {
+                  email: "email address",
+                  tel: "phone number",
+                  url: "website url",
+                  search: "search",
+                };
+                parts.push(typeHints[field.type] ?? "");
+              }
+              const hints = [...new Set(parts.map((part) =>
+                part
+                  .replace(/\bthis field is required\b/gi, " ")
+                  .replace(/\brequired\b/gi, " ")
+                  .replace(/\s+/g, " ")
+                  .trim(),
+              ).filter(Boolean))];
+              if (hints.length) fields.push(hints);
+            }
+
+            if (!viewport) return;
+            for (const frame of doc.querySelectorAll<
+              HTMLIFrameElement | HTMLFrameElement
+            >("iframe, frame")) {
+              const child = frame.contentDocument;
+              if (!child) continue;
+              const visible = clippedBounds(frame, viewport);
+              if (!visible) continue;
+              const rect = frame.getBoundingClientRect();
+              const x = rect.left + frame.clientLeft;
+              const y = rect.top + frame.clientTop;
+              const right = Math.min(frame.clientWidth, visible.right - x);
+              const bottom = Math.min(frame.clientHeight, visible.bottom - y);
+              const left = Math.max(0, visible.left - x);
+              const top = Math.max(0, visible.top - y);
+              if (right > left && bottom > top)
+                collectFields(child, { left, top, right, bottom });
+            }
+          }
+
+          const screen = window.visualViewport;
+          const left = screen?.offsetLeft ?? 0;
+          const top = screen?.offsetTop ?? 0;
+          collectFields(
+            document,
+            visibleOnly
+              ? {
+                  left,
+                  top,
+                  right:
+                    left +
+                    (screen?.width ?? document.documentElement.clientWidth),
+                  bottom:
+                    top +
+                    (screen?.height ?? document.documentElement.clientHeight),
+                }
+              : undefined,
+          );
+          return fields.slice(0, 120);
+        },
+      });
+      const fields = results.flatMap(({ result }) => result ?? []).slice(0, 120);
+      const nextTerms = [...new Set(fields.flat())];
+      const text = nextTerms.join(" ");
+      this.scannedQuery = text ? { text, fields } : undefined;
+      this.searchInput.value = text;
+      const matchedCount = this.render();
+      this.autoSearchStatus.textContent = nextTerms.length
+        ? `Detected: ${nextTerms.slice(0, 6).join(", ")}${nextTerms.length > 6 ? ` +${nextTerms.length - 6} more` : ""}. Showing ${matchedCount} matching saved ${matchedCount === 1 ? "item" : "items"}.`
+        : visibleOnly
+          ? "No labeled form fields found in the visible area."
+          : "No labeled form fields found on this page.";
+    } catch (error: unknown) {
+      const detail =
+        error instanceof Error
+          ? error.message
+          : typeof error === "string"
+            ? error
+            : error && typeof error === "object" && "message" in error
+              ? String(error.message)
+              : String(error);
+      this.autoSearchStatus.textContent = `Page scan failed: ${detail || "Chrome returned no error details."}`;
+      this.autoSearchStatus.hidden = false;
+    } finally {
+      this.isScanningPage = false;
+      this.scanPageButton.removeAttribute("aria-busy");
+      getElement<HTMLElement>("#scan-label").textContent = "Scan Search";
+      this.scanPageButton.disabled = false;
+    }
+  }
+
+  private async loadScanSetting(): Promise<void> {
+    if (this.pendingScanSetting) return;
+    this.visibleScanToggle.disabled = true;
+    this.scanSettingsStatus.hidden = true;
+    try {
+      const settings = await chrome.storage.local.get(visibleScanSetting);
+      this.visibleScanToggle.checked = settings[visibleScanSetting] === true;
+      this.updateScanModeIcon(this.visibleScanToggle.checked);
+      this.visibleScanToggle.disabled = false;
+    } catch {
+      this.scanSettingsStatus.textContent = "Could not load scan settings.";
+      this.scanSettingsStatus.hidden = false;
+    }
+  }
+
+  private async saveScanSetting(): Promise<void> {
+    const visibleOnly = this.visibleScanToggle.checked;
+    this.visibleScanToggle.disabled = true;
+    this.scanSettingsStatus.hidden = true;
+    try {
+      this.pendingScanSetting = chrome.storage.local.set({
+        [visibleScanSetting]: visibleOnly,
+      });
+      await this.pendingScanSetting;
+      this.updateScanModeIcon(visibleOnly);
+    } catch {
+      this.visibleScanToggle.checked = !visibleOnly;
+      this.scanSettingsStatus.textContent = "Could not save scan settings.";
+      this.scanSettingsStatus.hidden = false;
+    } finally {
+      this.pendingScanSetting = undefined;
+      this.visibleScanToggle.disabled = false;
+    }
+  }
+
+  private updateScanModeIcon(visibleOnly: boolean): void {
+    const label = visibleOnly
+      ? "Scan Search: visible form fields"
+      : "Scan Search: full page";
+    this.scanPageButton.dataset.scanMode = visibleOnly ? "visible" : "full";
+    this.scanPageButton.title = label;
+    this.scanPageButton.setAttribute("aria-label", label);
   }
 
   private captureEntryListPosition(): EntryListPosition {
@@ -787,6 +1210,7 @@ export class AppController {
       : "Save item";
     this.nameInput.value = entry?.name ?? "";
     this.valueInput.value = entry?.value ?? "";
+    this.showValuePreview(false);
     this.tagSelect.value = entry?.tags?.[0] ?? "";
     this.closeVoiceNotes();
     this.tagFilterPanel.hidden = true;
@@ -798,13 +1222,46 @@ export class AppController {
   private closeForm(): void {
     this.form.hidden = true;
     this.form.reset();
+    this.showValuePreview(false);
     this.editingId = null;
+  }
+
+  private showValuePreview(visible: boolean): void {
+    this.markdownTab.setAttribute("aria-selected", String(!visible));
+    this.previewTab.setAttribute("aria-selected", String(visible));
+    this.markdownTab.tabIndex = visible ? -1 : 0;
+    this.previewTab.tabIndex = visible ? 0 : -1;
+    this.markdownPanel.hidden = visible;
+    this.previewPanel.hidden = !visible;
+
+    const html = visible ? renderMarkdown(this.valueInput.value) : "";
+    this.markdownPreview.innerHTML = html;
+    this.copyFormattedButton.disabled = !html.trim();
+    if (visible && !html.trim())
+      this.markdownPreview.textContent = "No text to preview.";
+  }
+
+  private async copyFormattedValue(): Promise<void> {
+    try {
+      await this.clipboard.copyFormatted(
+        this.markdownPreview.innerHTML,
+        this.markdownPreview.innerText,
+      );
+      this.toast.show("Formatted value copied.");
+    } catch {
+      this.toast.show("Could not copy formatted text. Try again.");
+    }
   }
 
   private async saveForm(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (this.savingEntries) return;
+    this.savingEntries = true;
     const previousListPosition = this.captureEntryListPosition();
     try {
+      const limit = this.editingId ? Infinity : await this.licenses.entryLimit();
+      if (this.entries.all.length >= limit)
+        throw new Error(`The free plan allows ${FREE_ENTRY_LIMIT} saved items. Free up space or open Lifetime license from the menu.`);
       const tags = await this.tags.register(this.getEnteredTags());
       if (this.editingId)
         await this.entries.update(
@@ -818,6 +1275,7 @@ export class AppController {
           this.nameInput.value,
           this.valueInput.value,
           tags,
+          limit,
         );
 
       const wasEditing = this.editingId !== null;
@@ -828,6 +1286,41 @@ export class AppController {
       this.toast.show(
         error instanceof Error ? error.message : "Could not save this item.",
       );
+    } finally {
+      this.savingEntries = false;
+    }
+  }
+
+  private showLicenseStatus(): void {
+    const buy = getElement<HTMLAnchorElement>("#license-buy");
+    const portal = getElement<HTMLAnchorElement>("#license-portal");
+    if (this.licenses.checkout) buy.href = this.licenses.checkout;
+    buy.hidden = !this.licenses.checkout || this.licenses.active;
+    portal.hidden = !this.licenses.configured;
+    this.licenseForm.hidden = !this.licenses.configured || this.licenses.active;
+    this.licenseStatus.textContent = this.licenses.active
+      ? "Lifetime license active. The free entry limit has been lifted."
+      : this.licenses.configured
+        ? "Free plan. Paste your key from Polar to activate."
+        : "Free plan. Checkout and activation are unavailable in this build.";
+  }
+
+  private async activateLicense(): Promise<void> {
+    const input = getElement<HTMLInputElement>("#license-key");
+    const submit = getElement<HTMLButtonElement>("#license-form button");
+    if (submit.disabled || !input.value.trim()) return;
+    submit.disabled = true;
+    this.licenseStatus.textContent = "Activating…";
+    try {
+      await this.licenses.activate(input.value.trim());
+      this.licenseForm.reset();
+      this.showLicenseStatus();
+    } catch (error) {
+      this.licenseStatus.textContent = error instanceof Error
+        ? error.message
+        : "Could not activate the license. Try again.";
+    } finally {
+      submit.disabled = false;
     }
   }
 
@@ -898,12 +1391,29 @@ export class AppController {
     return this.tagSelect.value ? [this.tagSelect.value] : [];
   }
 
-  private async copyEntry(entry: Entry): Promise<void> {
+  private async copyEntry(entry: Entry): Promise<boolean> {
     try {
       await this.clipboard.copy(entry.value);
       this.toast.show(`Copied ${entry.name}.`);
+      return true;
     } catch {
       this.toast.show("Could not access the clipboard. Try again.");
+      return false;
+    }
+  }
+
+  private async pasteValue(value: string): Promise<void> {
+    try {
+      const pasted = await this.clipboard.pasteIntoActiveField(value);
+      this.toast.show(
+        pasted
+          ? "Pasted into the active field."
+          : "Click a text field on the page, then try Paste copied text again.",
+      );
+    } catch {
+      this.toast.show(
+        "Could not paste into this page. Try a regular text field.",
+      );
     }
   }
 
@@ -1128,16 +1638,19 @@ export class AppController {
     if (!(input instanceof HTMLInputElement)) return;
     const file = input.files?.[0];
     input.value = "";
-    if (!file) return;
+    if (!file || this.savingEntries) return;
+    this.savingEntries = true;
 
     const previousListPosition = this.captureEntryListPosition();
     try {
       const backup = this.backups.parse(await file.text());
+      const limit = await this.licenses.entryLimit();
+      this.entries.checkImportCapacity(backup.entries, limit);
       await this.tags.register([
         ...backup.tags,
         ...backup.entries.flatMap((entry) => entry.tags ?? []),
       ]);
-      const count = await this.entries.import(backup.entries);
+      const count = await this.entries.import(backup.entries, limit);
       this.render(undefined, previousListPosition);
       this.toast.show(`${count} ${count === 1 ? "item" : "items"} restored.`);
     } catch (error) {
@@ -1146,10 +1659,42 @@ export class AppController {
           ? error.message
           : "That backup file could not be read.",
       );
+    } finally {
+      this.savingEntries = false;
+    }
+  }
+
+  private async refreshEasyApplySetting(): Promise<void> {
+    this.easyApplyToggle.disabled = true;
+    this.easyApplyStatus.textContent = "";
+    try {
+      this.easyApplyToggle.checked = await isEasyApplyFollowEnabled();
+      this.easyApplyToggle.disabled = false;
+    } catch {
+      this.easyApplyStatus.textContent = "Could not load the setting. Reopen this dialog to try again.";
+    }
+  }
+
+  private async saveEasyApplySetting(): Promise<void> {
+    const enabled = this.easyApplyToggle.checked;
+    this.savingEasyApplySetting = true;
+    this.easyApplyToggle.disabled = true;
+    try {
+      await setEasyApplyFollowEnabled(enabled);
+      this.easyApplyStatus.textContent = enabled ? "Enabled for LinkedIn Easy Apply." : "Disabled.";
+    } catch (error) {
+      this.easyApplyToggle.checked = await isEasyApplyFollowEnabled().catch(() => !enabled);
+      this.easyApplyStatus.textContent = error instanceof Error
+        ? error.message
+        : "Could not change the setting. Try again.";
+    } finally {
+      this.savingEasyApplySetting = false;
+      this.easyApplyToggle.disabled = false;
     }
   }
 
   private handleDocumentKeydown(event: KeyboardEvent): void {
+    if (this.easyApplyDialog.open || this.scanSettingsDialog.open || this.licenseDialog.open) return;
     const target = event.target;
     const isTextInput =
       target instanceof HTMLInputElement ||

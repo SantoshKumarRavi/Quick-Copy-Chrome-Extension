@@ -65,3 +65,25 @@ test("moves an item to a relative position and persists its order", async () => 
     ["Third", "First", "Second"],
   );
 });
+
+test("caps free additions and imports while preserving an oversized vault", async () => {
+  const repository = new MemoryEntryRepository();
+  const service = new EntryService(repository);
+  await service.initialize();
+  const initial = Array.from({ length: 49 }, (_, index) => ({
+    name: `Entry ${index}`,
+    value: `Value ${index}`,
+  }));
+  await service.import(initial, 50);
+  await assert.rejects(service.import([
+    { name: "One", value: "one" },
+    { name: "Two", value: "two" },
+  ], 50), /50 saved items/);
+  assert.equal(repository.entries.length, 49);
+  assert.equal(await service.import([initial[0], { name: "New", value: "new" }], 50), 1);
+  await assert.rejects(service.add("Over the cap", "value", [], 50), /50 saved items/);
+  await service.add("Paid entry", "value");
+  await service.update(service.all[0].id, "Existing entry", "edited");
+  assert.equal(await service.import(initial, 50), 0);
+  assert.equal(repository.entries.length, 51);
+});
