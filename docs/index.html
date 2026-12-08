@@ -3,51 +3,140 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Save and copy reusable text from a private Chrome side panel.">
-  <title>Quick Copy Vault</title>
+  <meta name="description" content="Watch Quick Copy Vault in action, then install the local-first Chrome extension with the step-by-step guide.">
+  <meta property="og:title" content="Quick Copy Vault">
+  <meta property="og:description" content="Save, find, and reuse your answers from Chrome’s side panel.">
+  <meta property="og:type" content="website">
+  <title>Quick Copy Vault — Save, find, reuse</title>
   <style>
-    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #182b22; background: #f4f7f3; }
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172c22;
+      background: #f4f7f3;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --green: #17603c;
+      --line: #d4dfd6;
+      --muted: #53665b;
+      --panel: #fff;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body { margin: 0; }
-    main { max-width: 700px; margin: auto; padding: 64px 24px 48px; }
-    header { padding-bottom: 28px; }
-    h1 { font-size: clamp(2.75rem, 8vw, 4.75rem); line-height: .98; letter-spacing: -.06em; margin: 0 0 20px; }
-    h2 { font-size: 1.35rem; margin: 0 0 .75rem; }
-    p, li { line-height: 1.6; }
-    section { padding: 24px 0; border-top: 1px solid #cbd9cf; }
-    a { color: #175b38; text-underline-offset: .2em; }
-    .button { display: inline-block; border-radius: 8px; padding: 12px 18px; background: #175b38; color: #fff; font-weight: 650; text-decoration: none; }
-    .intro { max-width: 52ch; font-size: 1.16rem; }
+    a { color: var(--green); text-underline-offset: .2em; }
+    a:focus-visible, video:focus-visible { outline: 3px solid #65a681; outline-offset: 4px; }
+    main { max-width: 920px; margin: auto; padding: 70px 26px 64px; }
+    header { padding: 15px 0 40px; }
+    .eyebrow { color: var(--green); font-size: .88rem; font-weight: 700; letter-spacing: .075em; text-transform: uppercase; }
+    h1 { max-width: 700px; font-size: clamp(2.7rem, 8vw, 5rem); line-height: .99; letter-spacing: -.065em; margin: 14px 0 20px; }
+    h2 { font-size: 1.45rem; letter-spacing: -.025em; margin: 0 0 12px; }
+    p, li { color: var(--muted); line-height: 1.68; }
+    .intro { max-width: 61ch; font-size: 1.15rem; margin-bottom: 24px; }
+    .button { display: inline-flex; align-items: center; gap: 9px; border: 1px solid var(--green); border-radius: 9px; padding: 12px 18px; background: var(--green); color: #fff; font-weight: 650; text-decoration: none; transition: background .15s ease, transform .15s ease; }
+    .button:hover { background: #104a2c; transform: translateY(-1px); }
+    section { padding: 29px 0; border-top: 1px solid var(--line); }
+    .section-lede { margin: -2px 0 19px; max-width: 67ch; }
+    .video-card { overflow: hidden; border: 1px solid #cbd9cf; border-radius: 14px; background: var(--panel); box-shadow: 0 12px 32px #1d37230d; }
+    video { display: block; width: 100%; aspect-ratio: 16 / 10; background: #101c16; }
+    .video-meta { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px 18px; padding: 11px 15px; }
+    .video-meta p { margin: 0; font-size: .9rem; }
+    .steps { padding-left: 1.35rem; }
+    .steps li { padding: 0 0 10px 5px; }
+    .steps strong, .note strong { color: #243a2d; }
+    .note { border-left: 3px solid #7ba88b; margin: 20px 0 0; padding: 3px 0 3px 15px; }
+    .action-list { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-top: 16px; }
+    .action { background: #edf3ee; border: 1px solid #dbe6dd; border-radius: 11px; padding: 17px 18px; }
+    .action p { margin: 6px 0 0; font-size: .96rem; }
+    .action h3 { font-size: 1rem; margin: 0; }
+    .small { font-size: .92rem; }
+    footer { border-top: 1px solid var(--line); padding-top: 20px; color: #62736a; font-size: .9rem; }
+    footer p { font-size: .9rem; margin: 0; }
+    @media (max-width: 560px) {
+      main { padding: 38px 18px 44px; }
+      header { padding-bottom: 27px; }
+      section { padding: 24px 0; }
+      .video-meta { align-items: flex-start; flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
   </style>
 </head>
 <body>
   <main>
     <header>
-      <h1>Quick Copy Vault</h1>
-      <p class="intro">Keep your application answers and reusable text in Chrome’s side panel. Organize them with tags, find them by text or voice, and copy them in one click.</p>
-      <a class="button" href="https://github.com/SantoshKumarRavi/Quick-Copy-Chrome-Extension/releases/latest">Download for Chrome</a>
+      <p class="eyebrow">Made for the little things you type again and again</p>
+      <h1>Keep your best answers close.</h1>
+      <p class="intro">Quick Copy Vault puts your reusable answers in Chrome’s side panel. Organize them with tags, find them by search, and copy them into a form in one click.</p>
+      <a class="button" href="https://github.com/SantoshKumarRavi/Quick-Copy-Chrome-Extension/releases/latest">Download for Chrome <span aria-hidden="true">↗</span></a>
+      <p class="small">Free to use for up to 50 saved items. Requires Chrome 116 or later.</p>
     </header>
+
+    <section aria-labelledby="demo">
+      <p class="eyebrow">See it in action</p>
+      <h2 id="demo">A quick tour of Quick Copy Vault</h2>
+      <p class="section-lede">Watch how to save an answer, filter it by tag, copy it into a form, and back up your saved items. The demo uses sample data.</p>
+      <div class="video-card">
+        <video controls playsinline preload="metadata" poster="/media/quick-copy-vault-demo-poster.jpg" aria-label="Quick Copy Vault product demo, version 1">
+          <source src="/media/quick-copy-vault-product-demo.mp4" type="video/mp4">
+          <track kind="captions" src="/media/quick-copy-vault-demo-en.vtt" srclang="en" label="English" default>
+          Your browser does not support embedded video. <a href="/media/quick-copy-vault-product-demo.mp4">Download the demo video</a>.
+        </video>
+        <div class="video-meta">
+          <p>Demo video · <span>v1</span></p>
+          <p><a href="/media/quick-copy-vault-demo-en.vtt" download>Download English captions</a></p>
+        </div>
+      </div>
+    </section>
+
     <section aria-labelledby="install">
-      <h2 id="install">Install the ZIP</h2>
-      <ol>
-        <li>Download and extract the ZIP to a folder you plan to keep.</li>
-        <li>In Chrome, open <code>chrome://extensions</code> and turn on Developer mode.</li>
-        <li>Choose <strong>Load unpacked</strong>, select the folder containing <code>manifest.json</code>, and open Quick Copy Vault from the toolbar.</li>
+      <p class="eyebrow">Get started</p>
+      <h2 id="install">Install the extension</h2>
+      <ol class="steps">
+        <li>Download the latest ZIP from <a href="https://github.com/SantoshKumarRavi/Quick-Copy-Chrome-Extension/releases/latest">GitHub Releases</a>, then extract it to a folder you plan to keep.</li>
+        <li>In Chrome, open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong>.</li>
+        <li>Choose <strong>Load unpacked</strong> and select the extracted folder that contains <code>manifest.json</code>.</li>
+        <li>Open Quick Copy Vault from the Chrome toolbar. If it is hidden, open the Extensions menu and pin Quick Copy Vault. Its panel opens alongside your current tab.</li>
       </ol>
-      <p>Requires Chrome 116 or later. On-device voice features require a supported Chrome version and language pack. Export a backup before switching install folders, since a different extension ID can have separate storage.</p>
+      <p class="note"><strong>Keep the extracted folder in place.</strong> Chrome loads the extension from that folder. Moving or deleting it can turn the extension off. The saved items live in this Chrome profile.</p>
     </section>
-    <section aria-labelledby="pricing">
-      <h2 id="pricing">Pricing</h2>
-      <p>Save up to 50 items for free. The planned lifetime license is $5 once and removes the entry cap for up to three Chrome profiles. Checkout will appear here after launch.</p>
+
+    <section aria-labelledby="manage">
+      <p class="eyebrow">Keep it working</p>
+      <h2 id="manage">Update, disable, or remove it</h2>
+      <div class="action-list">
+        <article class="action">
+          <h3>Install an update</h3>
+          <p>Extract the new ZIP to a permanent folder, open <code>chrome://extensions</code>, and choose <strong>Load unpacked</strong> for the new folder. To keep using the existing profile’s saved items, an update needs the same extension ID. Export a backup before switching folders or IDs.</p>
+        </article>
+        <article class="action">
+          <h3>Reload after changes</h3>
+          <p>When you update the files in the currently loaded folder, open <code>chrome://extensions</code> and select its reload button. Chrome reloads it from that folder.</p>
+        </article>
+        <article class="action">
+          <h3>Turn it off for now</h3>
+          <p>Switch off Quick Copy Vault on <code>chrome://extensions</code>. You can switch it back on later.</p>
+        </article>
+        <article class="action">
+          <h3>Remove it</h3>
+          <p>Use <strong>Remove</strong> on <code>chrome://extensions</code>. Export a backup from the extension menu first if you want to keep your saved items for later.</p>
+        </article>
+      </div>
+      <p class="note">Before changing folders, reinstalling, or removing Quick Copy Vault, open the extension menu and choose <strong>Backup items</strong>. To bring your data back, use <strong>Restore from file</strong> and choose the downloaded JSON backup.</p>
     </section>
+
     <section aria-labelledby="privacy">
-      <h2 id="privacy">Privacy</h2>
-      <p>Your snippets, tags, and preferences stay in your browser profile. Backups are local files. Scan Search reads form fields from the current site with your permission and matches them to saved items locally. The optional Easy Apply follow setting uses LinkedIn access to clear the follow-company checkbox. Voice search and notes process audio on-device.</p>
-      <p>When licensing is available, Polar handles checkout and license validation. Quick Copy Vault sends activation and license details to Polar for that purpose. Keep backups and license keys private.</p>
+      <h2 id="privacy">Your data stays in your browser</h2>
+      <p>Saved snippets, tags, and preferences are stored in the current Chrome profile. They are not sent to an app server. Backups are local JSON files. On-device voice search requires a supported Chrome version and language pack. Scan Search reads form fields on the current page, with your permission, and compares them with your saved items locally.</p>
     </section>
+
     <section aria-labelledby="support">
-      <h2 id="support">Support</h2>
-      <p>Use <a href="https://github.com/SantoshKumarRavi/Quick-Copy-Chrome-Extension/issues">GitHub Issues</a> for installation and feature questions. Leave your saved content and keys out of public reports.</p>
+      <h2 id="support">Questions or ideas?</h2>
+      <p>Visit the <a href="https://github.com/SantoshKumarRavi/Quick-Copy-Chrome-Extension">source code on GitHub</a> or ask for help through <a href="https://github.com/SantoshKumarRavi/Quick-Copy-Chrome-Extension/issues">GitHub Issues</a>. Please leave saved content and license keys out of public reports.</p>
     </section>
+    <footer><p>Quick Copy Vault · Version 2.0.0 · Your snippets remain yours.</p></footer>
   </main>
 </body>
 </html>
